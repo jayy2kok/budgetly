@@ -7,7 +7,7 @@ Spring Boot REST API for Budgetly — Personal & Family Finance Manager.
 - **Java**: Java 25 (OpenJDK 25 / Eclipse Temurin 25)
 - **Spring Boot**: 4.1.2 (Spring Framework 7.x)
 - **Build Tool**: Apache Maven 3.9+ (or included `./mvnw`)
-- **Database**: MongoDB 7.0+ (embedded via Flapdoodle during testing; Docker Compose for local/dev)
+- **Database**: MongoDB 8.3+ (embedded via Flapdoodle during testing; Docker Compose for local/dev)
 - **API Documentation**: SpringDoc OpenAPI 3.2.0 (`/swagger-ui.html`, `/api-docs`)
 
 ---
@@ -75,7 +75,7 @@ The repackaged executable JAR will be located at `target/budgetly-api-1.0.0-SNAP
 
 ### Run Automated Tests
 ```bash
-# Run all unit and E2E tests (uses embedded Flapdoodle MongoDB 7.0.9)
+# Run all unit and E2E tests (uses embedded Flapdoodle MongoDB 8.3.2)
 ./mvnw test
 
 # Full build and verification
