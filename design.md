@@ -28,7 +28,7 @@ flowchart TB
     end
 
     subgraph Data["Data Layer"]
-        MONGO[(MongoDB 7<br/>replica set rs0)]
+        MONGO[(MongoDB 8.3<br/>replica set rs0)]
         STREAM[(Change Streams<br/>messages collection)]
         TOKENS[(device_tokens<br/>push registrations)]
     end
@@ -68,7 +68,7 @@ flowchart TB
 |---|---|---|
 | Flutter app (`app/`) | Dart 3.11, Riverpod 3, go_router, Dio, google_sign_in | UI + on-device SMS parsing + API client (runtime-configurable base URL) |
 | REST API (`budgetly_api/`) | Java 25, Spring Boot 4.1.2, SpringDoc, JJWT | Auth, CRUD, budget aggregation, message/pattern APIs |
-| MongoDB | MongoDB 7 (replica set) | Document store + change-stream ingestion pipeline |
+| MongoDB | MongoDB 8.3 (replica set) | Document store + change-stream ingestion pipeline |
 | LLM layer | `LlmProvider` → `OpenAiCompatibleLlmProvider` / `GeminiLlmProvider` | Server-side SMS classification + template generation |
 | Pattern engine | `AnchorParserService` (Java) / `SmsParserService` (Dart) | Literal-anchor template matching (parity algorithm) |
 | Push transport | `PushNotificationService` → `LoggingPushNotificationService` / `FcmPushNotificationService` | Provider-agnostic alert delivery (see ADR-0005) |
@@ -377,7 +377,7 @@ flowchart LR
 
 | Layer | Tool | Notes |
 |---|---|---|
-| Backend E2E | RestAssured `*E2ETest.java` | Full `@SpringBootTest` context against embedded Flapdoodle MongoDB 7.0.9 (no Docker required) |
+| Backend E2E | RestAssured `*E2ETest.java` | Full `@SpringBootTest` context against embedded Flapdoodle MongoDB 8.3.2 (no Docker required) |
 | Backend unit | JUnit + Mockito + Awaitility | `AnchorParserTest`, `MessageChangeStreamListenerTest`, `ExpenseAlertNotifierTest`, service tests |
 | Push | `TestPushNotificationService` (`@Primary` in `TestBeanConfig`) | `DeviceE2ETest`, `ExpenseAlertE2ETest` assert registration/cleanup and alert gating with a mocked transport |
 | Flutter | `flutter test` (`app/test/`) | Widget + provider + service + model tests (`mocktail`); `push_messaging_service_test.dart`, `push_controller_test.dart` |
@@ -392,3 +392,4 @@ Architecture decisions are recorded as ADRs in `doc/adr/`:
 - `0003-bulk-insert-change-stream.md` — bulk ingestion + change-stream consumer.
 - `0004-upgrade-to-java-25-and-spring-boot-4.md` — Java 25 / Spring Boot 4.1.2 migration.
 - `0005-push-notification-provider.md` — provider-agnostic push transport (Logging / FCM HTTP v1, no new Maven deps).
+- `0006-upgrade-mongodb-8-3.md` — MongoDB server upgrade to 8.3 (container `mongo:8.3`, embedded `8.3.2`; driver stays Boot-managed `5.8.1`).

@@ -81,14 +81,14 @@
 
 | ID | Requirement |
 |---|---|
-| **NFR1** | **Stack**: Java 25, Spring Boot 4.1.2, Maven; Flutter 3.x / Dart 3.11; MongoDB 7. |
+| **NFR1** | **Stack**: Java 25, Spring Boot 4.1.2, Maven; Flutter 3.x / Dart 3.11; MongoDB 8.3. |
 | **NFR2** | **Contract-first**: OpenAPI 3.0 spec (`budgetly_api/src/main/resources/api/budgetly-openapi.yml`) generates Spring interfaces + models at compile time; controllers implement them. |
 | **NFR3** | **Async ingestion**: decoupled via MongoDB change streams (replica set), max batch size 500. |
 | **NFR4** | **Security**: Google OAuth audience validation, JJWT (HMAC) access/refresh tokens, role checks, CORS config. |
 | **NFR5** | **Observability**: Actuator (`health`, `info`, `metrics`, `prometheus`) + Prometheus registry. |
 | **NFR6** | **Testing gate**: RestAssured E2E API tests + Flutter widget/provider/service tests must pass; E2E smoke tests are the release gate (see CLAUDE.md). |
 | **NFR7** | **Currency**: INR default; multi-currency conversion via `CurrencyConversionService` (INR-base rates from `open.er-api.com`, 12h refresh). |
-| **NFR8** | **Local verification**: Docker Compose (`mongo:7` replica set + API). |
+| **NFR8** | **Local verification**: Docker Compose (`mongo:8.3` replica set + API). |
 
 ## Out of Scope / Deferred
 - Amount/category thresholds for alerts (alerts fire for every expense).

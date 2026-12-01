@@ -1,6 +1,6 @@
 # Budgetly — Database Schema (ERD)
 
-> **Database:** MongoDB 7.x (document store, run as a replica set `rs0` locally so change streams work).
+> **Database:** MongoDB 8.3.x (document store, run as a replica set `rs0` locally so change streams work).
 > **Source of truth:** `budgetly_api/src/main/java/com/budgetly/api/document/*.java` (Spring Data MongoDB `@Document` classes).
 > This document is maintained alongside every entity migration — see CLAUDE.md.
 

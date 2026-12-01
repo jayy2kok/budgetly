@@ -15,7 +15,7 @@ Phases 1–4 are **functionally complete**: the Flutter app runs against the rea
 | **SMS parsing** | "Regex-first" was replaced by **literal-anchor template matching** (no regex, cross-language parity). See `plans/token_template_sms_parsing.md`. |
 | **LLM provider** | Not Gemini-only. `LlmProvider` has **OpenAI-compatible** (`openai`, default) **and** `gemini` implementations. |
 | **Message ingestion** | Synchronous processing replaced by `POST /messages/bulk` + `MessageChangeStreamListener` (change streams, replica set `rs0`). ADR-0003. |
-| **Backend tests** | RestAssured E2E tests run against **Flapdoodle embedded MongoDB 7.0.9** (no Docker). The Testcontainers switch in `plans/e2e_testing_plan.md` was **not** adopted — Flapdoodle was kept and upgraded to `spring4x:4.33.0`. |
+| **Backend tests** | RestAssured E2E tests run against **Flapdoodle embedded MongoDB 8.3.2** (no Docker). The Testcontainers switch in `plans/e2e_testing_plan.md` was **not** adopted — Flapdoodle was kept and upgraded to `spring4x:4.33.0`. |
 | **OpenAPI generation** | Two generator executions: `Messages` (async interface) and the rest (sync). Uses `useSpringBoot4`, `useJakartaEe`. Controllers implement generated interfaces. |
 | **Endpoints beyond §6** | Added `GET /families/my`, `POST /families/join` (join-by-code), `POST /messages/bulk`, `PATCH /patterns/{id}/category`. |
 | **Currency** | INR default; partial multi-currency via `CurrencyConversionService` (INR-base rates, 12h refresh). Full UI currency selection is deferred. |
@@ -57,7 +57,7 @@ graph TB
 |---|---|---|
 | **Presentation** | Flutter (Dart), Material 3, dark theme, Riverpod | Android / iOS device |
 | **Business Logic** | Java 25, Spring Boot 4.x, Swagger/OpenAPI 3 | Docker container |
-| **Database** | MongoDB 7.x | Docker container |
+| **Database** | MongoDB 8.3.x | Docker container |
 
 ---
 
@@ -721,7 +721,7 @@ budgetly_api/
 version: "3.9"
 services:
   mongodb:
-    image: mongo:7
+    image: mongo:8.3
     ports:
       - "27017:27017"
     volumes:
