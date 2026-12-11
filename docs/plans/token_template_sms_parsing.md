@@ -112,8 +112,7 @@ nearest literal occurrences, so a malformed-but-anchored SMS still extracts some
 - **User-authored patterns (proposed)** — the same template shape the LLM emits can be
   authored by users in the app (highlight spans → tag `{amount}`/`{merchant}`/`{timestamp}`/
   `{transactionType}`/`{accountLast4}`/`{notes}`), stored **family-scoped** and validated by
-  the same `AnchorParserService`. See
-  [`plans/pattern_registry_builder_workflow.md`](pattern_registry_builder_workflow.md).
+  the same `AnchorParserService`. See [design.md §4.1 Registry scope & match precedence](../design.md).
 
 ---
 

@@ -41,7 +41,7 @@ public class SmsPatternDocument {
     private Map<String, String> extractionMap;
 
     /**
-     * Fixed literal values per transaction field (merchant, accountLast4, notes).
+     * Fixed literal values per transaction field (merchant, accountLast4, bankName, notes).
      * A fixed value wins over the value extracted from the template.
      */
     private Map<String, String> fixedValues;
