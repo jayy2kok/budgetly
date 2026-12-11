@@ -1,5 +1,6 @@
 package com.budgetly.api.document;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -8,8 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.Instant;
-
+/** A family group: the shared budget container that members and their transactions belong to. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,32 +17,25 @@ import java.time.Instant;
 @Document(collection = "family_groups")
 public class FamilyGroupDocument {
 
-    @Id
-    private String id;
+  @Id private String id;
 
-    private String name;
-    private String avatarInitial;
+  private String name;
+  private String avatarInitial;
 
-    @Builder.Default
-    private String defaultCurrency = "INR";
+  @Builder.Default private String defaultCurrency = "INR";
 
-    @Builder.Default
-    private String regionFormat = "IN";
+  @Builder.Default private String regionFormat = "IN";
 
-    @Builder.Default
-    private boolean expenseAlertsEnabled = true;
+  @Builder.Default private boolean expenseAlertsEnabled = true;
 
-    @Builder.Default
-    private double monthlyBudgetLimit = 0.0;
+  @Builder.Default private double monthlyBudgetLimit = 0.0;
 
-    private String createdByUserId;
+  private String createdByUserId;
 
-    // Invite code for joining
-    @Indexed
-    private String inviteCode;
+  // Invite code for joining
+  @Indexed private String inviteCode;
 
-    private Instant inviteCodeExpiresAt;
+  private Instant inviteCodeExpiresAt;
 
-    @Builder.Default
-    private Instant createdAt = Instant.now();
+  @Builder.Default private Instant createdAt = Instant.now();
 }

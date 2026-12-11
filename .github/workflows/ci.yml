@@ -6,6 +6,9 @@ on:
     pull_request:
         branches: [main]
 
+permissions:
+    contents: read
+
 jobs:
     backend:
         name: Backend — mvn verify
@@ -34,6 +37,28 @@ jobs:
               # Embedded MongoDB via flapdoodle; the test profile disables the
               # change-stream so the unit/e2e suites run headless.
               run: mvn -B --no-transfer-progress verify
+
+    python:
+        name: Python — Ruff lint & format
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: "3.14"
+
+            - name: Install Ruff
+              run: pip install ruff==0.17.7
+
+            - name: Lint
+              run: ruff check .
+
+            - name: Format check
+              run: ruff format --check .
 
     app:
         name: App — Analyze, Test & Build

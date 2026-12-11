@@ -1,5 +1,8 @@
 package com.budgetly.api.document;
 
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,94 +13,82 @@ import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-
+/**
+ * An ingested SMS message and its processing lifecycle: source, status, parsed fields and the
+ * transaction it produced.
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "messages")
 @CompoundIndexes({
-    @CompoundIndex(name = "status_createdAt_idx", def = "{'status': 1, 'createdAt': 1}"),
-    @CompoundIndex(name = "userId_status_idx", def = "{'userId': 1, 'status': 1}"),
-    @CompoundIndex(name = "familyGroupId_status_idx", def = "{'familyGroupId': 1, 'status': 1}")
+  @CompoundIndex(name = "status_createdAt_idx", def = "{'status': 1, 'createdAt': 1}"),
+  @CompoundIndex(name = "userId_status_idx", def = "{'userId': 1, 'status': 1}"),
+  @CompoundIndex(name = "familyGroupId_status_idx", def = "{'familyGroupId': 1, 'status': 1}")
 })
 public class MessageDocument {
 
-    public static final String STATUS_PENDING = "PENDING";
-    public static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
-    public static final String STATUS_PROCESSED = "PROCESSED";
-    public static final String STATUS_FAILED = "FAILED";
-    public static final String STATUS_CONFIRMED = "CONFIRMED";
-    public static final String STATUS_REJECTED = "REJECTED";
-    public static final String STATUS_IGNORED = "IGNORED";
+  public static final String STATUS_PENDING = "PENDING";
+  public static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
+  public static final String STATUS_PROCESSED = "PROCESSED";
+  public static final String STATUS_FAILED = "FAILED";
+  public static final String STATUS_CONFIRMED = "CONFIRMED";
+  public static final String STATUS_REJECTED = "REJECTED";
+  public static final String STATUS_IGNORED = "IGNORED";
 
-    /**
-     * Ingestion sources. The change-stream listener only claims PENDING docs
-     * created via {@code SOURCE_BULK}; legacy docs stamped {@code SOURCE_DIRECT}
-     * were processed synchronously when they were written and must never be
-     * touched by the listener (duplicate LLM / transaction race, see WORK-001).
-     */
-    public static final String SOURCE_BULK = "BULK";
-    public static final String SOURCE_DIRECT = "DIRECT";
+  /**
+   * Ingestion sources. The change-stream listener only claims PENDING docs created via {@code
+   * SOURCE_BULK}; legacy docs stamped {@code SOURCE_DIRECT} were processed synchronously when they
+   * were written and must never be touched by the listener (duplicate LLM / transaction race, see
+   * WORK-001).
+   */
+  public static final String SOURCE_BULK = "BULK";
 
-    @Id
-    private String id;
+  public static final String SOURCE_DIRECT = "DIRECT";
 
-    @Indexed
-    @Builder.Default
-    private String messageId = UUID.randomUUID().toString();
+  @Id private String id;
 
-    @Indexed
-    private String userId;
+  @Indexed @Builder.Default private String messageId = UUID.randomUUID().toString();
 
-    @Indexed
-    private String familyGroupId;
+  @Indexed private String userId;
 
-    private String sender;
-    private String rawText;
+  @Indexed private String familyGroupId;
 
-    @Indexed
-    @Builder.Default
-    private String source = SOURCE_DIRECT;  // BULK | DIRECT — listener claims BULK only
+  private String sender;
+  private String rawText;
 
-    @Indexed
-    @Builder.Default
-    private String status = STATUS_PENDING;
+  @Indexed @Builder.Default
+  private String source = SOURCE_DIRECT; // BULK | DIRECT — listener claims BULK only
 
-    @Builder.Default
-    private String parseSource = "LLM_SERVER";  // REGEX_LOCAL | LLM_SERVER | MANUAL
+  @Indexed @Builder.Default private String status = STATUS_PENDING;
 
-    /**
-     * Classification of a non-financial message (OTP | PROMO | PERSONAL |
-     * DELIVERY | UNKNOWN). Set by the LLM when a message is not a financial
-     * transaction; null for financial messages.
-     */
-    private String nonFinancialCategory;
+  @Builder.Default private String parseSource = "LLM_SERVER"; // REGEX_LOCAL | LLM_SERVER | MANUAL
 
-    private String matchedPatternId;
+  /**
+   * Classification of a non-financial message (OTP | PROMO | PERSONAL | DELIVERY | UNKNOWN). Set by
+   * the LLM when a message is not a financial transaction; null for financial messages.
+   */
+  private String nonFinancialCategory;
 
-    // Parsed transaction data (stored as embedded map for flexibility)
-    private Map<String, Object> parsedTransactionData;
+  private String matchedPatternId;
 
-    private String linkedTransactionId;
+  // Parsed transaction data (stored as embedded map for flexibility)
+  private Map<String, Object> parsedTransactionData;
 
-    @Indexed
-    @Builder.Default
-    private Instant createdAt = Instant.now();
+  private String linkedTransactionId;
 
-    private Instant receivedAt;
+  @Indexed @Builder.Default private Instant createdAt = Instant.now();
 
-    private Instant processingStartedAt;
+  private Instant receivedAt;
 
-    private Instant processedAt;
+  private Instant processingStartedAt;
 
-    @Builder.Default
-    private int retryCount = 0;
+  private Instant processedAt;
 
-    private String errorMessage;
+  @Builder.Default private int retryCount = 0;
 
-    private String resumeToken;
+  private String errorMessage;
+
+  private String resumeToken;
 }

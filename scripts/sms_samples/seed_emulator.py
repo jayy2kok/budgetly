@@ -20,6 +20,7 @@ cannot inject messages into a physical device.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import subprocess
 import sys
@@ -28,10 +29,8 @@ import time
 # Message bodies contain characters outside the Windows cp1252 console
 # charset (e.g. the rupee sign U+20B9). Print as UTF-8 instead of crashing.
 for _stream in (sys.stdout, sys.stderr):
-    try:
+    with contextlib.suppress(AttributeError):  # Python < 3.7
         _stream.reconfigure(encoding="utf-8", errors="replace")
-    except AttributeError:  # Python < 3.7
-        pass
 
 
 def run(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
@@ -45,8 +44,7 @@ def run(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
     )
     if check and completed.returncode != 0:
         raise RuntimeError(
-            f"command failed ({completed.returncode}): {' '.join(args)}\n"
-            f"{completed.stderr.strip()}"
+            f"command failed ({completed.returncode}): {' '.join(args)}\n{completed.stderr.strip()}"
         )
     return completed
 
@@ -81,9 +79,7 @@ def main() -> int:
         default=0.05,
         help="seconds to wait between injections (default: %(default)s)",
     )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="print what would be sent"
-    )
+    parser.add_argument("--dry-run", action="store_true", help="print what would be sent")
     args = parser.parse_args()
 
     serial = args.serial
@@ -91,8 +87,7 @@ def main() -> int:
         emulators = list_emulators()
         if not emulators:
             print(
-                "No running emulator found. Start one first "
-                "(flutter emulators --launch <id>).",
+                "No running emulator found. Start one first (flutter emulators --launch <id>).",
                 file=sys.stderr,
             )
             return 1
@@ -104,10 +99,7 @@ def main() -> int:
     if args.limit is not None:
         messages = messages[: args.limit]
 
-    print(
-        f"Seeding {len(messages)} messages into {serial} "
-        f"from {args.fixture} ..."
-    )
+    print(f"Seeding {len(messages)} messages into {serial} from {args.fixture} ...")
 
     failures = 0
     for index, message in enumerate(messages, 1):
