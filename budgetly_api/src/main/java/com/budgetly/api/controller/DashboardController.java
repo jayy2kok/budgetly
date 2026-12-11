@@ -13,24 +13,25 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class DashboardController implements DashboardApi {
 
-    private final DashboardService dashboardService;
-    private final FamilyGroupService familyGroupService;
+  private final DashboardService dashboardService;
+  private final FamilyGroupService familyGroupService;
 
-    @Override
-    public ResponseEntity<DashboardData> getDashboard(String fid, String month) {
-        String userId = ControllerUtils.getCurrentUserId();
-        return ResponseEntity.ok(dashboardService.getDashboard(userId, fid, month));
-    }
+  @Override
+  public ResponseEntity<DashboardData> getDashboard(String fid, String month) {
+    String userId = ControllerUtils.getCurrentUserId();
+    return ResponseEntity.ok(dashboardService.getDashboard(userId, fid, month));
+  }
 
-    @Override
-    public ResponseEntity<BudgetSummary> getBudgetSummary(String fid, String month) {
-        String userId = ControllerUtils.getCurrentUserId();
-        return ResponseEntity.ok(dashboardService.getBudgetSummary(userId, fid, month));
-    }
+  @Override
+  public ResponseEntity<BudgetSummary> getBudgetSummary(String fid, String month) {
+    String userId = ControllerUtils.getCurrentUserId();
+    return ResponseEntity.ok(dashboardService.getBudgetSummary(userId, fid, month));
+  }
 
-    @Override
-    public ResponseEntity<FamilyGroup> updateBudget(String fid, UpdateBudgetRequest updateBudgetRequest) {
-        String userId = ControllerUtils.getCurrentUserId();
-        return ResponseEntity.ok(familyGroupService.updateBudget(userId, fid, updateBudgetRequest));
-    }
+  @Override
+  public ResponseEntity<FamilyGroup> updateBudget(
+      String fid, UpdateBudgetRequest updateBudgetRequest) {
+    String userId = ControllerUtils.getCurrentUserId();
+    return ResponseEntity.ok(familyGroupService.updateBudget(userId, fid, updateBudgetRequest));
+  }
 }

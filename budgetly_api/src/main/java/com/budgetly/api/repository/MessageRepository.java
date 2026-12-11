@@ -6,5 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface MessageRepository extends MongoRepository<MessageDocument, String> {
-    void deleteAllByFamilyGroupId(String familyGroupId);
+  void deleteAllByFamilyGroupId(String familyGroupId);
 }

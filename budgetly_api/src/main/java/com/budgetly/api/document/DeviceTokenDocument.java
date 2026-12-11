@@ -1,5 +1,6 @@
 package com.budgetly.api.document;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -8,14 +9,12 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.Instant;
-
 /**
  * A push-notification registration token owned by one user.
  *
- * <p>Tokens are unique per provider registration: re-registering the same
- * token moves it to the calling user (a device handed to another account) and
- * refreshes {@code updatedAt} instead of inserting a duplicate.
+ * <p>Tokens are unique per provider registration: re-registering the same token moves it to the
+ * calling user (a device handed to another account) and refreshes {@code updatedAt} instead of
+ * inserting a duplicate.
  */
 @Data
 @Builder
@@ -24,23 +23,19 @@ import java.time.Instant;
 @Document(collection = "device_tokens")
 public class DeviceTokenDocument {
 
-    @Id
-    private String id;
+  @Id private String id;
 
-    @Indexed
-    private String userId;
+  @Indexed private String userId;
 
-    @Indexed(unique = true)
-    private String token;
+  @Indexed(unique = true)
+  private String token;
 
-    /** ANDROID | IOS | WEB */
-    private String platform;
+  /** ANDROID | IOS | WEB */
+  private String platform;
 
-    private String deviceId;
+  private String deviceId;
 
-    @Builder.Default
-    private Instant createdAt = Instant.now();
+  @Builder.Default private Instant createdAt = Instant.now();
 
-    @Builder.Default
-    private Instant updatedAt = Instant.now();
+  @Builder.Default private Instant updatedAt = Instant.now();
 }

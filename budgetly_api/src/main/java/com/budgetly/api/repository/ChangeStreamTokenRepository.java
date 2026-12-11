@@ -5,5 +5,5 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface ChangeStreamTokenRepository extends MongoRepository<ChangeStreamTokenDocument, String> {
-}
+public interface ChangeStreamTokenRepository
+    extends MongoRepository<ChangeStreamTokenDocument, String> {}

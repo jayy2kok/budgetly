@@ -12,21 +12,21 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController implements AuthApi {
 
-    private final AuthService authService;
+  private final AuthService authService;
 
-    @Override
-    public ResponseEntity<AuthResponse> googleSignIn(GoogleSignInRequest googleSignInRequest) {
-        return ResponseEntity.ok(authService.googleSignIn(googleSignInRequest));
-    }
+  @Override
+  public ResponseEntity<AuthResponse> googleSignIn(GoogleSignInRequest googleSignInRequest) {
+    return ResponseEntity.ok(authService.googleSignIn(googleSignInRequest));
+  }
 
-    @Override
-    public ResponseEntity<AuthResponse> refreshToken(RefreshTokenRequest refreshTokenRequest) {
-        return ResponseEntity.ok(authService.refreshToken(refreshTokenRequest));
-    }
+  @Override
+  public ResponseEntity<AuthResponse> refreshToken(RefreshTokenRequest refreshTokenRequest) {
+    return ResponseEntity.ok(authService.refreshToken(refreshTokenRequest));
+  }
 
-    @Override
-    public ResponseEntity<User> getCurrentUser() {
-        String userId = ControllerUtils.getCurrentUserId();
-        return ResponseEntity.ok(authService.getCurrentUser(userId));
-    }
+  @Override
+  public ResponseEntity<User> getCurrentUser() {
+    String userId = ControllerUtils.getCurrentUserId();
+    return ResponseEntity.ok(authService.getCurrentUser(userId));
+  }
 }

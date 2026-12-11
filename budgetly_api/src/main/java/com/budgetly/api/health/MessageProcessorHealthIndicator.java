@@ -9,18 +9,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class MessageProcessorHealthIndicator implements HealthIndicator {
 
-    private final MessageChangeStreamListener listener;
+  private final MessageChangeStreamListener listener;
 
-    public MessageProcessorHealthIndicator(@Autowired(required = false) MessageChangeStreamListener listener) {
-        this.listener = listener;
-    }
+  public MessageProcessorHealthIndicator(
+      @Autowired(required = false) MessageChangeStreamListener listener) {
+    this.listener = listener;
+  }
 
-    @Override
-    public Health health() {
-        if (listener != null && listener.isRunning()) {
-            return Health.up().withDetail("status", "Active").build();
-        } else {
-            return Health.up().withDetail("status", "Not Running/Disabled").build();
-        }
+  @Override
+  public Health health() {
+    if (listener != null && listener.isRunning()) {
+      return Health.up().withDetail("status", "Active").build();
+    } else {
+      return Health.up().withDetail("status", "Not Running/Disabled").build();
     }
+  }
 }

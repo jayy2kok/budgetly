@@ -6,13 +6,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 public class ControllerUtils {
 
-    private ControllerUtils() {}
+  private ControllerUtils() {}
 
-    public static String getCurrentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof UserDetails userDetails) {
-            return userDetails.getUsername();
-        }
-        throw new IllegalStateException("No authenticated user in context");
+  public static String getCurrentUserId() {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth != null && auth.getPrincipal() instanceof UserDetails userDetails) {
+      return userDetails.getUsername();
     }
+    throw new IllegalStateException("No authenticated user in context");
+  }
 }

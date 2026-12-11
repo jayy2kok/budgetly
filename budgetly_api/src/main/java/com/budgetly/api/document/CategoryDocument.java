@@ -15,17 +15,14 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "categories")
 public class CategoryDocument {
 
-    @Id
-    private String id;
+  @Id private String id;
 
-    @Indexed
-    private String familyGroupId;
+  @Indexed private String familyGroupId;
 
-    private String name;
-    private String icon;
-    private double budgetLimit;
-    private String color;
+  private String name;
+  private String icon;
+  private double budgetLimit;
+  private String color;
 
-    @Builder.Default
-    private int sortOrder = 0;
+  @Builder.Default private int sortOrder = 0;
 }

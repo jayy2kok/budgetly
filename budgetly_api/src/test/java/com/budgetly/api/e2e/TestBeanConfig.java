@@ -7,29 +7,28 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Test configuration that provides real test doubles for external services.
- * Uses concrete test implementations (no Mockito, no Byte Buddy) so it
- * works on all Java versions including 25+.
+ * Test configuration that provides real test doubles for external services. Uses concrete test
+ * implementations (no Mockito, no Byte Buddy) so it works on all Java versions including 25+.
  */
 @TestConfiguration
 public class TestBeanConfig {
 
-    @Bean
-    @Primary
-    public GoogleTokenVerifier testGoogleTokenVerifier() {
-        return new TestGoogleTokenVerifier();
-    }
+  @Bean
+  @Primary
+  public GoogleTokenVerifier testGoogleTokenVerifier() {
+    return new TestGoogleTokenVerifier();
+  }
 
-    @Bean
-    @Primary
-    public LlmProvider testLlmProvider() {
-        return new TestLlmProvider();
-    }
+  @Bean
+  @Primary
+  public LlmProvider testLlmProvider() {
+    return new TestLlmProvider();
+  }
 
-    /** Captures expense-alert pushes instead of contacting a real provider. */
-    @Bean
-    @Primary
-    public TestPushNotificationService testPushNotificationService() {
-        return new TestPushNotificationService();
-    }
+  /** Captures expense-alert pushes instead of contacting a real provider. */
+  @Bean
+  @Primary
+  public TestPushNotificationService testPushNotificationService() {
+    return new TestPushNotificationService();
+  }
 }
