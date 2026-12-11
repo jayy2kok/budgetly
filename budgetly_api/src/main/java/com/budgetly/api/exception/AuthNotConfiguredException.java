@@ -9,6 +9,7 @@ package com.budgetly.api.exception;
  */
 public class AuthNotConfiguredException extends RuntimeException {
 
+  /** Creates the exception with an operator-facing description of the missing configuration. */
   public AuthNotConfiguredException(String message) {
     super(message);
   }

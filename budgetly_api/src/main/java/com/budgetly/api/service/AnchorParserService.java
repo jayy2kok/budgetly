@@ -1,14 +1,16 @@
 package com.budgetly.api.service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
- * Splits a template into literal anchors and {@code {token}} placeholders with
- * a single linear scan. A regex like {@code \{([^}]+)\}} would behave
- * identically but is quadratic on crafted inputs (many {@code {{...}}), so it
- * is deliberately avoided here: the template is user-controlled and arrives on
- * the SMS parsing hot path (ReDoS — CodeQL {@code java/polynomial-redos}).
+ * Splits a template into literal anchors and brace-wrapped token placeholders with a single linear
+ * scan. A regex-based matcher would behave identically but is quadratic on crafted inputs with many
+ * consecutive opening braces, so it is deliberately avoided here: the template is user-controlled
+ * and arrives on the SMS parsing hot path (ReDoS — CodeQL {@code java/polynomial-redos}).
  */
 @Service
 public class AnchorParserService {

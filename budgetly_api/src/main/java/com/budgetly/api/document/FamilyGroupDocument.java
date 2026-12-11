@@ -9,6 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/** A family group: the shared budget container that members and their transactions belong to. */
 @Data
 @Builder
 @NoArgsConstructor

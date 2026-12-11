@@ -10,7 +10,7 @@ import com.budgetly.api.document.UserDocument;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Dashboard & Budget API: /api/v1/families/{fid}/dashboard, budget */
+/** E2E tests for Dashboard & Budget API: /api/v1/families/{fid}/dashboard, budget. */
 class DashboardE2ETest extends BaseE2ETest {
 
   // ── Dashboard — No Transactions ─────────────────────────────

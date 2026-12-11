@@ -11,6 +11,10 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/**
+ * A user-reported rejection of a learned SMS pattern, tracked so the pattern can be hidden or
+ * retired.
+ */
 @Data
 @Builder
 @NoArgsConstructor

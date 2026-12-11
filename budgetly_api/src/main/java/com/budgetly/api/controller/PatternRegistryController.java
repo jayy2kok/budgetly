@@ -1,7 +1,14 @@
 package com.budgetly.api.controller;
 
 import com.budgetly.api.generated.controller.PatternRegistryApi;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.CreatePatternRequest;
+import com.budgetly.api.generated.model.GetPatternSenders200ResponseInner;
+import com.budgetly.api.generated.model.PatternReportRequest;
+import com.budgetly.api.generated.model.PatternStatsResponse;
+import com.budgetly.api.generated.model.ReportPattern200Response;
+import com.budgetly.api.generated.model.SmsPattern;
+import com.budgetly.api.generated.model.UpdatePatternCategoryRequest;
+import com.budgetly.api.generated.model.UpdatePatternRequest;
 import com.budgetly.api.service.PatternRegistryService;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -11,8 +18,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+/** REST controller for the SMS pattern registry: CRUD, reporting, and lifecycle endpoints. */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

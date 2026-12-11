@@ -4,8 +4,16 @@ import com.budgetly.api.document.CategoryDocument;
 import com.budgetly.api.document.FamilyGroupDocument;
 import com.budgetly.api.document.TransactionDocument;
 import com.budgetly.api.exception.ForbiddenException;
-import com.budgetly.api.generated.model.*;
-import com.budgetly.api.repository.*;
+import com.budgetly.api.generated.model.BudgetSummary;
+import com.budgetly.api.generated.model.Category;
+import com.budgetly.api.generated.model.CategoryBudgetBreakdown;
+import com.budgetly.api.generated.model.DashboardData;
+import com.budgetly.api.generated.model.Transaction;
+import com.budgetly.api.generated.model.TransactionType;
+import com.budgetly.api.repository.CategoryRepository;
+import com.budgetly.api.repository.FamilyGroupRepository;
+import com.budgetly.api.repository.FamilyMemberRepository;
+import com.budgetly.api.repository.TransactionRepository;
 import com.budgetly.api.util.DateUtils;
 import java.time.Instant;
 import java.util.List;
@@ -14,6 +22,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+/**
+ * Builds the dashboard aggregates: monthly spending overview and per-category budget breakdown, all
+ * scoped to an active family member.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,9 +37,15 @@ public class DashboardService {
   private final FamilyGroupRepository familyGroupRepository;
   private final CurrencyConversionService currencyConversionService;
 
+  /**
+   * Assembles the monthly spending dashboard for a family: totals against the family budget, daily
+   * averages and projections, and the five most recent transactions.
+   */
   public DashboardData getDashboard(String userId, String familyId, String month) {
     requireMember(userId, familyId);
-    if (month == null || month.isBlank()) month = DateUtils.currentYearMonth();
+    if (month == null || month.isBlank()) {
+      month = DateUtils.currentYearMonth();
+    }
 
     Instant start = DateUtils.startOfMonth(month);
     Instant end = DateUtils.endOfMonth(month);
@@ -83,6 +101,7 @@ public class DashboardService {
                 try {
                   tx.setType(TransactionType.fromValue(t.getType()));
                 } catch (Exception ignored) {
+                  // unknown stored enum value; leave the DTO type unset
                 }
               }
               return tx;
@@ -91,9 +110,15 @@ public class DashboardService {
     return data;
   }
 
+  /**
+   * Computes the per-category budget breakdown (limit vs. spent) plus overall totals for a family
+   * and month.
+   */
   public BudgetSummary getBudgetSummary(String userId, String familyId, String month) {
     requireMember(userId, familyId);
-    if (month == null || month.isBlank()) month = DateUtils.currentYearMonth();
+    if (month == null || month.isBlank()) {
+      month = DateUtils.currentYearMonth();
+    }
 
     Instant start = DateUtils.startOfMonth(month);
     Instant end = DateUtils.endOfMonth(month);
@@ -108,12 +133,12 @@ public class DashboardService {
     List<CategoryBudgetBreakdown> breakdowns =
         categories.stream()
             .map(cat -> {
-              double spent =
+              final double spent =
                   allTx.stream()
                       .filter(t -> cat.getId().equals(t.getCategoryId()))
                       .mapToDouble(TransactionDocument::getAmount)
                       .sum();
-              CategoryBudgetBreakdown bd = new CategoryBudgetBreakdown();
+              final CategoryBudgetBreakdown bd = new CategoryBudgetBreakdown();
               Category catDto = new Category();
               catDto.setId(cat.getId());
               catDto.setName(cat.getName());

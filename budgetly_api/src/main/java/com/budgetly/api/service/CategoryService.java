@@ -16,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+/**
+ * Manages a family's expense categories: listing, CRUD with admin gating, and the default category
+ * set seeded for new families.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,6 +44,7 @@ public class CategoryService {
   private final FamilyMemberRepository familyMemberRepository;
   private final TransactionRepository transactionRepository;
 
+  /** Lists the family's categories in sort order; requires an active family membership. */
   public List<Category> listCategories(String userId, String familyId) {
     requireMember(userId, familyId);
     return categoryRepository.findByFamilyGroupIdOrderBySortOrderAsc(familyId).stream()
@@ -77,6 +82,7 @@ public class CategoryService {
 
   private record DefaultCategory(String name, String icon, String color) {}
 
+  /** Creates a category in the family; requires the caller to be a family admin. */
   public Category createCategory(String userId, String familyId, CreateCategoryRequest request) {
     requireAdmin(userId, familyId);
     CategoryDocument doc =
@@ -91,6 +97,7 @@ public class CategoryService {
     return toDto(categoryRepository.save(doc));
   }
 
+  /** Updates the supplied non-null fields of a category; requires a family admin. */
   public Category updateCategory(
       String userId, String familyId, String categoryId, UpdateCategoryRequest request) {
     requireAdmin(userId, familyId);
@@ -99,15 +106,28 @@ public class CategoryService {
             .findByIdAndFamilyGroupId(categoryId, familyId)
             .orElseThrow(() -> new ResourceNotFoundException("Category", categoryId));
 
-    if (request.getName() != null) doc.setName(request.getName());
-    if (request.getIcon() != null) doc.setIcon(request.getIcon());
-    if (request.getBudgetLimit() != null) doc.setBudgetLimit(request.getBudgetLimit());
-    if (request.getColor() != null) doc.setColor(request.getColor());
-    if (request.getSortOrder() != null) doc.setSortOrder(request.getSortOrder());
+    if (request.getName() != null) {
+      doc.setName(request.getName());
+    }
+    if (request.getIcon() != null) {
+      doc.setIcon(request.getIcon());
+    }
+    if (request.getBudgetLimit() != null) {
+      doc.setBudgetLimit(request.getBudgetLimit());
+    }
+    if (request.getColor() != null) {
+      doc.setColor(request.getColor());
+    }
+    if (request.getSortOrder() != null) {
+      doc.setSortOrder(request.getSortOrder());
+    }
 
     return toDto(categoryRepository.save(doc));
   }
 
+  /**
+   * Deletes a category; transactions assigned to it become uncategorized. Requires a family admin.
+   */
   public void deleteCategory(String userId, String familyId, String categoryId) {
     requireAdmin(userId, familyId);
     categoryRepository
@@ -119,6 +139,10 @@ public class CategoryService {
     categoryRepository.deleteById(categoryId);
   }
 
+  /**
+   * Loads a category scoped to the given family, so other services cannot resolve another family's
+   * category by id alone.
+   */
   public CategoryDocument getCategoryDocument(String familyId, String categoryId) {
     return categoryRepository
         .findByIdAndFamilyGroupId(categoryId, familyId)
@@ -144,6 +168,7 @@ public class CategoryService {
     }
   }
 
+  /** Maps a category document to the API {@link Category} DTO. */
   public Category toDto(CategoryDocument doc) {
     Category dto = new Category();
     dto.setId(doc.getId());

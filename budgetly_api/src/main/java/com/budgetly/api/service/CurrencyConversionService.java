@@ -42,6 +42,7 @@ public class CurrencyConversionService {
 
   private volatile Instant lastUpdated;
 
+  /** Loads exchange rates once at startup so the first conversion does not miss the cache. */
   @PostConstruct
   public void init() {
     refreshRates();
@@ -91,11 +92,17 @@ public class CurrencyConversionService {
    * @return converted amount in INR, or original {@code amount} if conversion rate is missing
    */
   public double convertToInr(double amount, String currency) {
-    if (amount == 0.0) return 0.0;
-    if (currency == null || currency.isBlank()) return amount;
+    if (amount == 0.0) {
+      return 0.0;
+    }
+    if (currency == null || currency.isBlank()) {
+      return amount;
+    }
 
     String code = currency.trim().toUpperCase(Locale.ROOT);
-    if ("INR".equals(code)) return amount;
+    if ("INR".equals(code)) {
+      return amount;
+    }
 
     Double rate = rates.get(code);
     if (rate == null || rate <= 0) {

@@ -8,6 +8,7 @@ import java.util.Map;
  */
 public record PushMessage(String token, String title, String body, Map<String, String> data) {
 
+  /** Normalizes a null data payload to an immutable empty map. */
   public PushMessage {
     data = data == null ? Map.of() : Map.copyOf(data);
   }

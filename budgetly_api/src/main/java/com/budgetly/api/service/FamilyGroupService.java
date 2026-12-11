@@ -5,7 +5,17 @@ import com.budgetly.api.document.FamilyMemberDocument;
 import com.budgetly.api.document.UserDocument;
 import com.budgetly.api.exception.ForbiddenException;
 import com.budgetly.api.exception.ResourceNotFoundException;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.CreateFamilyRequest;
+import com.budgetly.api.generated.model.FamilyGroup;
+import com.budgetly.api.generated.model.FamilyMember;
+import com.budgetly.api.generated.model.InviteRequest;
+import com.budgetly.api.generated.model.InviteResponse;
+import com.budgetly.api.generated.model.JoinFamilyRequest;
+import com.budgetly.api.generated.model.MemberRole;
+import com.budgetly.api.generated.model.MemberStatus;
+import com.budgetly.api.generated.model.UpdateBudgetRequest;
+import com.budgetly.api.generated.model.UpdateFamilyRequest;
+import com.budgetly.api.generated.model.UpdateMemberRequest;
 import com.budgetly.api.repository.CategoryRepository;
 import com.budgetly.api.repository.FamilyGroupRepository;
 import com.budgetly.api.repository.FamilyMemberRepository;
@@ -21,6 +31,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+/**
+ * Manages family groups and their members: creation, invites and joins, role updates, and the
+ * detach/purge lifecycle that promotes a successor admin and deletes emptied families.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,6 +48,7 @@ public class FamilyGroupService {
   private final CategoryRepository categoryRepository;
   private final MessageRepository messageRepository;
 
+  /** Creates a family with the caller as its ADMIN member and seeds the default category set. */
   public FamilyGroup createFamily(String userId, CreateFamilyRequest request) {
     FamilyGroupDocument group =
         FamilyGroupDocument.builder()
@@ -98,28 +113,43 @@ public class FamilyGroupService {
     return createFamily(userId, req);
   }
 
+  /** Returns a family by id after verifying the caller is an active member. */
   public FamilyGroup getFamily(String userId, String familyId) {
     FamilyGroupDocument group = getGroupAndValidateMember(userId, familyId);
     return toDto(group);
   }
 
+  /** Updates the family's profile/settings fields; requires a family admin. */
   public FamilyGroup updateFamily(String userId, String familyId, UpdateFamilyRequest request) {
     FamilyGroupDocument group = getGroupAndValidateMember(userId, familyId);
     requireAdminRole(userId, familyId);
 
-    if (request.getName() != null) group.setName(request.getName());
-    if (request.getAvatarInitial() != null) group.setAvatarInitial(request.getAvatarInitial());
-    if (request.getDefaultCurrency() != null)
+    if (request.getName() != null) {
+      group.setName(request.getName());
+    }
+    if (request.getAvatarInitial() != null) {
+      group.setAvatarInitial(request.getAvatarInitial());
+    }
+    if (request.getDefaultCurrency() != null) {
       group.setDefaultCurrency(request.getDefaultCurrency());
-    if (request.getRegionFormat() != null) group.setRegionFormat(request.getRegionFormat());
-    if (request.getExpenseAlertsEnabled() != null)
+    }
+    if (request.getRegionFormat() != null) {
+      group.setRegionFormat(request.getRegionFormat());
+    }
+    if (request.getExpenseAlertsEnabled() != null) {
       group.setExpenseAlertsEnabled(request.getExpenseAlertsEnabled());
-    if (request.getMonthlyBudgetLimit() != null)
+    }
+    if (request.getMonthlyBudgetLimit() != null) {
       group.setMonthlyBudgetLimit(request.getMonthlyBudgetLimit());
+    }
 
     return toDto(familyGroupRepository.save(group));
   }
 
+  /**
+   * Detaches the caller from their own family; requires a family admin. The family is only
+   * physically deleted once it has no active members left.
+   */
   public void deleteFamily(String userId, String familyId) {
     getGroupAndValidateMember(userId, familyId);
     requireAdminRole(userId, familyId);
@@ -133,6 +163,7 @@ public class FamilyGroupService {
     detachMember(ownMembership);
   }
 
+  /** Generates a fresh invite code (valid 7 days) for the family; requires a family admin. */
   public InviteResponse invite(String userId, String familyId, InviteRequest request) {
     getGroupAndValidateMember(userId, familyId);
     requireAdminRole(userId, familyId);
@@ -160,6 +191,7 @@ public class FamilyGroupService {
     return response;
   }
 
+  /** Joins the family with the given id using the invite code carried in the request. */
   public FamilyMember joinFamily(String userId, String familyId, JoinFamilyRequest request) {
     FamilyGroupDocument group =
         familyGroupRepository
@@ -252,7 +284,9 @@ public class FamilyGroupService {
             .filter(m -> !m.getFamilyGroupId().equals(targetFamilyId))
             .findFirst();
 
-    if (!active.isPresent()) return;
+    if (!active.isPresent()) {
+      return;
+    }
 
     detachMember(active.get());
   }
@@ -304,7 +338,9 @@ public class FamilyGroupService {
                         java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
             .orElse(null);
 
-    if (successor == null) return;
+    if (successor == null) {
+      return;
+    }
 
     successor.setRole("ADMIN");
     familyMemberRepository.save(successor);
@@ -324,6 +360,7 @@ public class FamilyGroupService {
     log.info("Purged empty family {}", familyId);
   }
 
+  /** Lists the family's current (active) members with their user profiles. */
   public List<FamilyMember> listMembers(String userId, String familyId) {
     getGroupAndValidateMember(userId, familyId);
     return familyMemberRepository.findByFamilyGroupId(familyId).stream()
@@ -337,6 +374,7 @@ public class FamilyGroupService {
         .collect(Collectors.toList());
   }
 
+  /** Updates a member's role; requires a family admin. */
   public FamilyMember updateMember(
       String userId, String familyId, String memberId, UpdateMemberRequest request) {
     requireAdminRole(userId, familyId);
@@ -374,6 +412,7 @@ public class FamilyGroupService {
     detachMember(member);
   }
 
+  /** Sets the family's monthly budget limit; requires a family admin. */
   public FamilyGroup updateBudget(String userId, String familyId, UpdateBudgetRequest request) {
     FamilyGroupDocument group = getGroupAndValidateMember(userId, familyId);
     requireAdminRole(userId, familyId);
@@ -390,7 +429,9 @@ public class FamilyGroupService {
             .orElseThrow(() -> new ResourceNotFoundException("FamilyGroup", familyId));
     boolean isActiveMember =
         familyMemberRepository.existsByUserIdAndFamilyGroupIdAndStatus(userId, familyId, "ACTIVE");
-    if (!isActiveMember) throw new ForbiddenException("You are not a member of this family");
+    if (!isActiveMember) {
+      throw new ForbiddenException("You are not a member of this family");
+    }
     return group;
   }
 
@@ -414,10 +455,13 @@ public class FamilyGroupService {
     dto.setExpenseAlertsEnabled(doc.isExpenseAlertsEnabled());
     dto.setMonthlyBudgetLimit(doc.getMonthlyBudgetLimit());
     dto.setCreatedByUserId(doc.getCreatedByUserId());
-    if (doc.getCreatedAt() != null) dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
+    if (doc.getCreatedAt() != null) {
+      dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
+    }
     return dto;
   }
 
+  /** Maps a membership (plus its user document, when resolvable) to the API member DTO. */
   public static FamilyMember toMemberDto(FamilyMemberDocument doc, UserDocument user) {
     FamilyMember dto = new FamilyMember();
     dto.setId(doc.getId());
@@ -425,8 +469,12 @@ public class FamilyGroupService {
     dto.setFamilyGroupId(doc.getFamilyGroupId());
     dto.setRole(MemberRole.fromValue(doc.getRole()));
     dto.setStatus(MemberStatus.fromValue(doc.getStatus()));
-    if (doc.getJoinedAt() != null) dto.setJoinedAt(doc.getJoinedAt().atOffset(ZoneOffset.UTC));
-    if (user != null) dto.setUser(AuthService.toUserDto(user));
+    if (doc.getJoinedAt() != null) {
+      dto.setJoinedAt(doc.getJoinedAt().atOffset(ZoneOffset.UTC));
+    }
+    if (user != null) {
+      dto.setUser(AuthService.toUserDto(user));
+    }
     return dto;
   }
 }

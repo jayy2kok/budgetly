@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/** Verifies Google ID tokens against the configured OAuth client ID. */
 @Slf4j
 @Component
 public class GoogleTokenVerifier {
@@ -24,6 +25,7 @@ public class GoogleTokenVerifier {
 
   private final GoogleIdTokenVerifier verifier;
 
+  /** Creates the verifier for the given Google OAuth client ID. */
   public GoogleTokenVerifier(@Value("${google.client-id}") String clientId) {
     this.verifier =
         new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())

@@ -1,12 +1,17 @@
 package com.budgetly.api.controller;
 
 import com.budgetly.api.generated.controller.AuthApi;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.AuthResponse;
+import com.budgetly.api.generated.model.GoogleSignInRequest;
+import com.budgetly.api.generated.model.RefreshTokenRequest;
+import com.budgetly.api.generated.model.User;
 import com.budgetly.api.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+/** REST controller for the authentication API: Google sign-in and refresh token endpoints. */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

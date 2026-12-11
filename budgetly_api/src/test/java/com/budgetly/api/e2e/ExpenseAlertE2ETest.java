@@ -23,7 +23,7 @@ class ExpenseAlertE2ETest extends BaseE2ETest {
     seedMember(member.getId(), family.getId());
     registerDevice(member.getId(), "member-token-1");
 
-    String transactionId = createExpense(admin.getId(), family.getId(), 250.5, "Swiggy");
+    final String transactionId = createExpense(admin.getId(), family.getId(), 250.5, "Swiggy");
 
     assertEquals(1, pushNotificationService.sent().size());
     PushMessage message = pushNotificationService.sent().getFirst();

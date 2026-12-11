@@ -1,14 +1,25 @@
 package com.budgetly.api.controller;
 
 import com.budgetly.api.generated.controller.FamilyGroupsApi;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.CreateFamilyRequest;
+import com.budgetly.api.generated.model.FamilyGroup;
+import com.budgetly.api.generated.model.FamilyMember;
+import com.budgetly.api.generated.model.InviteRequest;
+import com.budgetly.api.generated.model.InviteResponse;
+import com.budgetly.api.generated.model.JoinFamilyRequest;
+import com.budgetly.api.generated.model.UpdateFamilyRequest;
+import com.budgetly.api.generated.model.UpdateMemberRequest;
 import com.budgetly.api.service.FamilyGroupService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * REST controller for the family-group API: family CRUD, membership, invites, and budget settings.
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

@@ -175,7 +175,7 @@ public class FcmPushNotificationService implements PushNotificationService {
 
   private String buildAssertion(String clientEmail, String tokenUri, long issuedAt)
       throws Exception {
-    Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
+    final Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
 
     Map<String, Object> header = new LinkedHashMap<>();
     header.put("alg", "RS256");

@@ -77,7 +77,8 @@ class GoogleAuthConfigValidatorTest {
     void realClientIdStarts() {
       contextRunner
           .withPropertyValues(
-              "google.client-id=855687685081-5pfm3c76mlekvd15hvuoscbc6itao147.apps.googleusercontent.com")
+              "google.client-id=855687685081-5pfm3c76mlekvd15hvuoscbc6itao147"
+                  + ".apps.googleusercontent.com")
           .run(context -> assertThat(context).hasNotFailed());
     }
 

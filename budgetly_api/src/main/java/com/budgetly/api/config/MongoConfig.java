@@ -3,6 +3,7 @@ package com.budgetly.api.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.config.EnableMongoAuditing;
 
+/** Enables MongoDB auditing so document timestamps are populated automatically. */
 @Configuration
 @EnableMongoAuditing
 public class MongoConfig {

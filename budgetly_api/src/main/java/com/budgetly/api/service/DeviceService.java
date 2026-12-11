@@ -21,6 +21,10 @@ public class DeviceService {
 
   private final DeviceTokenRepository deviceTokenRepository;
 
+  /**
+   * Registers or re-assigns a push-notification device token for the user. The token is keyed by
+   * its value, so a re-register by another user moves it rather than duplicating it.
+   */
   public void register(String userId, RegisterDeviceRequest request) {
     if (request == null || request.getToken() == null || request.getToken().isBlank()) {
       throw new IllegalArgumentException("token is required");

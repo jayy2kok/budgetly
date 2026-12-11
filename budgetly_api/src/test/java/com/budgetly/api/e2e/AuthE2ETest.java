@@ -1,13 +1,17 @@
 package com.budgetly.api.e2e;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
 
 import com.budgetly.api.document.UserDocument;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Auth API: /api/v1/auth/* */
+/** E2E tests for Auth API: /api/v1/auth/*. */
 class AuthE2ETest extends BaseE2ETest {
 
   // ── Google Sign-In ──────────────────────────────────────────

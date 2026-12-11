@@ -13,6 +13,10 @@ import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/**
+ * An ingested SMS message and its processing lifecycle: source, status, parsed fields and the
+ * transaction it produced.
+ */
 @Data
 @Builder
 @NoArgsConstructor

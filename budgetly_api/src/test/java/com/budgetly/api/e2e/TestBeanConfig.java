@@ -13,12 +13,14 @@ import org.springframework.context.annotation.Primary;
 @TestConfiguration
 public class TestBeanConfig {
 
+  /** Provides a configurable Google token verifier for tests. */
   @Bean
   @Primary
   public GoogleTokenVerifier testGoogleTokenVerifier() {
     return new TestGoogleTokenVerifier();
   }
 
+  /** Provides a controllable LLM provider test double. */
   @Bean
   @Primary
   public LlmProvider testLlmProvider() {

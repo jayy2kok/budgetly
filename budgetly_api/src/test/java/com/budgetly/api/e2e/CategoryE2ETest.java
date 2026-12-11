@@ -1,6 +1,8 @@
 package com.budgetly.api.e2e;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.notNullValue;
 
 import com.budgetly.api.document.CategoryDocument;
 import com.budgetly.api.document.FamilyGroupDocument;
@@ -8,7 +10,7 @@ import com.budgetly.api.document.UserDocument;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Category API: /api/v1/families/{fid}/categories/* */
+/** E2E tests for Category API: /api/v1/families/{fid}/categories/*. */
 class CategoryE2ETest extends BaseE2ETest {
 
   // ── Create Category ─────────────────────────────────────────

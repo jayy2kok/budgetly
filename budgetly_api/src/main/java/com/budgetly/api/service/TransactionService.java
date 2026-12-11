@@ -3,7 +3,13 @@ package com.budgetly.api.service;
 import com.budgetly.api.document.TransactionDocument;
 import com.budgetly.api.exception.ForbiddenException;
 import com.budgetly.api.exception.ResourceNotFoundException;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.Category;
+import com.budgetly.api.generated.model.CreateTransactionRequest;
+import com.budgetly.api.generated.model.SourceType;
+import com.budgetly.api.generated.model.Transaction;
+import com.budgetly.api.generated.model.TransactionPage;
+import com.budgetly.api.generated.model.TransactionType;
+import com.budgetly.api.generated.model.UpdateTransactionRequest;
 import com.budgetly.api.push.ExpenseAlertNotifier;
 import com.budgetly.api.repository.CategoryRepository;
 import com.budgetly.api.repository.FamilyMemberRepository;
@@ -14,9 +20,16 @@ import java.time.ZoneOffset;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+/**
+ * Manages transactions: paginated listing with filters, CRUD with family-membership checks, and the
+ * internal creation path used by SMS parsing. Also maps documents to API DTOs.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -28,6 +41,10 @@ public class TransactionService {
   private final UserRepository userRepository;
   private final ExpenseAlertNotifier expenseAlertNotifier;
 
+  /**
+   * Lists a family's transactions with optional filters (type, date range, category, author) and
+   * Spring Data pagination, defaulting to newest-first by transaction date.
+   */
   public TransactionPage listTransactions(
       String userId,
       String familyId,
@@ -67,6 +84,7 @@ public class TransactionService {
     return result;
   }
 
+  /** Creates a transaction from a client request and triggers the expense-alert notification. */
   public Transaction createTransaction(
       String userId, String familyId, CreateTransactionRequest request) {
     requireMember(userId, familyId);
@@ -101,6 +119,7 @@ public class TransactionService {
     return toDto(saved);
   }
 
+  /** Fetches a single transaction scoped to the family. */
   public Transaction getTransaction(String userId, String familyId, String transactionId) {
     requireMember(userId, familyId);
     TransactionDocument doc =
@@ -110,6 +129,7 @@ public class TransactionService {
     return toDto(doc);
   }
 
+  /** Applies the supplied non-null fields to a transaction. */
   public Transaction updateTransaction(
       String userId, String familyId, String transactionId, UpdateTransactionRequest request) {
     requireMember(userId, familyId);
@@ -118,25 +138,44 @@ public class TransactionService {
             .findByIdAndFamilyGroupId(transactionId, familyId)
             .orElseThrow(() -> new ResourceNotFoundException("Transaction", transactionId));
 
-    if (request.getAmount() != null) doc.setAmount(request.getAmount());
-    if (request.getMerchant() != null) doc.setMerchant(request.getMerchant());
-    if (request.getDescription() != null) doc.setDescription(request.getDescription());
-    if (request.getType() != null) doc.setType(request.getType().getValue());
+    if (request.getAmount() != null) {
+      doc.setAmount(request.getAmount());
+    }
+    if (request.getMerchant() != null) {
+      doc.setMerchant(request.getMerchant());
+    }
+    if (request.getDescription() != null) {
+      doc.setDescription(request.getDescription());
+    }
+    if (request.getType() != null) {
+      doc.setType(request.getType().getValue());
+    }
     if (request.getCategoryId() != null) {
       doc.setCategoryId(request.getCategoryId().isBlank() ? null : request.getCategoryId());
     }
-    if (request.getSplitMethod() != null) doc.setSplitMethod(request.getSplitMethod().getValue());
-    if (request.getSplitConfig() != null)
+    if (request.getSplitMethod() != null) {
+      doc.setSplitMethod(request.getSplitMethod().getValue());
+    }
+    if (request.getSplitConfig() != null) {
       doc.setSplitConfig(castSplitConfig(request.getSplitConfig()));
-    if (request.getNotes() != null) doc.setNotes(request.getNotes());
-    if (request.getAccountLast4() != null) doc.setAccountLast4(request.getAccountLast4());
-    if (request.getBankName() != null) doc.setBankName(request.getBankName());
-    if (request.getTransactionDate() != null)
+    }
+    if (request.getNotes() != null) {
+      doc.setNotes(request.getNotes());
+    }
+    if (request.getAccountLast4() != null) {
+      doc.setAccountLast4(request.getAccountLast4());
+    }
+    if (request.getBankName() != null) {
+      doc.setBankName(request.getBankName());
+    }
+    if (request.getTransactionDate() != null) {
       doc.setTransactionDate(request.getTransactionDate().toInstant());
+    }
 
     return toDto(transactionRepository.save(doc));
   }
 
+  /** Deletes a transaction scoped to the family. */
   public void deleteTransaction(String userId, String familyId, String transactionId) {
     requireMember(userId, familyId);
     TransactionDocument doc =
@@ -148,6 +187,10 @@ public class TransactionService {
 
   // ── Package-level helpers for other services ─────────────────
 
+  /**
+   * Creates a transaction on behalf of an automated source (SMS parsing / change stream), carrying
+   * the explicit source type, raw text, and matched pattern.
+   */
   public Transaction createTransactionInternal(
       String userId,
       String familyId,
@@ -249,6 +292,7 @@ public class TransactionService {
     return null;
   }
 
+  /** Maps a transaction document to the API DTO, enriching it with its category when present. */
   public Transaction toDto(TransactionDocument doc) {
     Transaction dto = new Transaction();
     dto.setId(doc.getId());
@@ -263,12 +307,14 @@ public class TransactionService {
       try {
         dto.setType(TransactionType.fromValue(doc.getType()));
       } catch (Exception ignored) {
+        // unknown stored enum value; leave the DTO field unset
       }
     }
     if (doc.getSourceType() != null) {
       try {
         dto.setSourceType(SourceType.fromValue(doc.getSourceType()));
       } catch (Exception ignored) {
+        // unknown stored enum value; leave the DTO field unset
       }
     }
     dto.setSourceRawText(doc.getSourceRawText());
@@ -276,9 +322,12 @@ public class TransactionService {
     dto.setAccountLast4(doc.getAccountLast4());
     dto.setBankName(doc.getBankName());
     dto.setNotes(doc.getNotes());
-    if (doc.getTransactionDate() != null)
+    if (doc.getTransactionDate() != null) {
       dto.setTransactionDate(doc.getTransactionDate().atOffset(ZoneOffset.UTC));
-    if (doc.getCreatedAt() != null) dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
+    }
+    if (doc.getCreatedAt() != null) {
+      dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
+    }
 
     // Enrich with category and user if needed — kept simple for now
     if (doc.getCategoryId() != null) {

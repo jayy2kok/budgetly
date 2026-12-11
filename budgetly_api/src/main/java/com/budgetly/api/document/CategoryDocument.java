@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/** A spending category owned by a family group, with its budget limit and display metadata. */
 @Data
 @Builder
 @NoArgsConstructor

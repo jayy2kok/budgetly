@@ -1,14 +1,20 @@
 package com.budgetly.api.controller;
 
 import com.budgetly.api.generated.controller.TransactionsApi;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.CreateTransactionRequest;
+import com.budgetly.api.generated.model.Transaction;
+import com.budgetly.api.generated.model.TransactionPage;
+import com.budgetly.api.generated.model.TransactionType;
+import com.budgetly.api.generated.model.UpdateTransactionRequest;
 import com.budgetly.api.service.TransactionService;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+/** REST controller for the transaction API: listing, CRUD, and filtering. */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

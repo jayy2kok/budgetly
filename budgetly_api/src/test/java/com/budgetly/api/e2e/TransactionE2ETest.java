@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Transaction API: /api/v1/families/{fid}/transactions/* */
+/** E2E tests for Transaction API: /api/v1/families/{fid}/transactions/*. */
 class TransactionE2ETest extends BaseE2ETest {
 
   // ── Create Transaction ──────────────────────────────────────

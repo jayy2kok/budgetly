@@ -7,12 +7,16 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
+/** Persistence for registered SMS parsing patterns, both global and family-owned. */
 @Repository
 public interface PatternRegistryRepository extends MongoRepository<SmsPatternDocument, String> {
+  /** Returns every enabled pattern. */
   List<SmsPatternDocument> findByActiveTrue();
 
+  /** Returns enabled patterns created after the given instant. */
   List<SmsPatternDocument> findByActiveTrueAndCreatedAtAfter(Instant since);
 
+  /** Returns the enabled patterns registered for a sender. */
   List<SmsPatternDocument> findBySenderAndActiveTrue(String sender);
 
   /**

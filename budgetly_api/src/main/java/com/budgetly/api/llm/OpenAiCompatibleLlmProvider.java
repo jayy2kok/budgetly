@@ -98,7 +98,9 @@ public class OpenAiCompatibleLlmProvider implements LlmProvider {
     if (text.startsWith("```")) {
       int start = text.indexOf('\n') + 1;
       int end = text.lastIndexOf("```");
-      if (end > start) text = text.substring(start, end).trim();
+      if (end > start) {
+        text = text.substring(start, end).trim();
+      }
     }
     return text;
   }

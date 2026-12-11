@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/**
+ * A persisted change-stream resume token, letting the message listener restart where it stopped.
+ */
 @Data
 @Builder
 @NoArgsConstructor

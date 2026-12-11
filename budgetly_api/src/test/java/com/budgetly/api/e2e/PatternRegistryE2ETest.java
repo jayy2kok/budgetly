@@ -1,6 +1,8 @@
 package com.budgetly.api.e2e;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.budgetly.api.document.FamilyGroupDocument;
 import com.budgetly.api.document.SmsPatternDocument;
@@ -8,7 +10,7 @@ import com.budgetly.api.document.UserDocument;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Pattern Registry API: /api/v1/patterns/* */
+/** E2E tests for Pattern Registry API: /api/v1/patterns/*. */
 class PatternRegistryE2ETest extends BaseE2ETest {
 
   // ── Get All Patterns ────────────────────────────────────────
@@ -61,7 +63,7 @@ class PatternRegistryE2ETest extends BaseE2ETest {
 
   @Test
   void getPatternSenders_returnsSenderCounts() {
-    UserDocument user = seedUser("g-pat-3", "Sender User", "sender@test.com");
+    final UserDocument user = seedUser("g-pat-3", "Sender User", "sender@test.com");
     seedPattern("HDFCBK", "sample1");
     seedPattern("HDFCBK", "sample2");
     seedPattern("SBIUPI", "sample3");

@@ -12,6 +12,10 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/**
+ * A registered SMS parsing pattern: its anchor template, field extraction map, visibility scope and
+ * ownership.
+ */
 @Data
 @Builder
 @NoArgsConstructor

@@ -193,7 +193,10 @@
     <module name="FallThrough"/>
     <module name="UpperEll"/>
     <module name="ModifierOrder"/>
-    <module name="TextBlockGoogleStyleFormatting"/>
+    <!-- TextBlockGoogleStyleFormatting disabled: it demands the opening """ on its own
+         line, while google-java-format (the canonical Google style formatter this repo
+         runs before committing) emits `return """` inline. The two contradict each
+         other, so the formatter wins. -->
     <module name="EmptyLineSeparator">
       <property name="tokens"
                value="PACKAGE_DEF, IMPORT, STATIC_IMPORT, CLASS_DEF, INTERFACE_DEF, ENUM_DEF,
@@ -332,6 +335,12 @@
                value="CLASS_DEF, INTERFACE_DEF, ENUM_DEF, ANNOTATION_DEF, ANNOTATION_FIELD_DEF,
                     PARAMETER_DEF, VARIABLE_DEF, METHOD_DEF, PATTERN_VARIABLE_DEF, RECORD_DEF,
                     RECORD_COMPONENT_DEF"/>
+    </module>
+    <!-- E2E is the project's standard test naming (see surefire includes **/*E2ETest.java).
+         allowedAbbreviations cannot express it: the digit breaks Checkstyle's uppercase run. -->
+    <module name="SuppressionXpathSingleFilter">
+      <property name="checks" value="AbbreviationAsWordInName"/>
+      <property name="files" value="[\\/]src[\\/]test[\\/]java[\\/].*E2ETest\.java$"/>
     </module>
     <module name="NoWhitespaceBeforeCaseDefaultColon"/>
     <module name="OverloadMethodsDeclarationOrder"/>

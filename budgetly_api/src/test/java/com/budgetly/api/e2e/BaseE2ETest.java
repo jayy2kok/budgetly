@@ -1,7 +1,21 @@
 package com.budgetly.api.e2e;
 
-import com.budgetly.api.document.*;
-import com.budgetly.api.repository.*;
+import com.budgetly.api.document.CategoryDocument;
+import com.budgetly.api.document.FamilyGroupDocument;
+import com.budgetly.api.document.FamilyMemberDocument;
+import com.budgetly.api.document.MessageDocument;
+import com.budgetly.api.document.SmsPatternDocument;
+import com.budgetly.api.document.TransactionDocument;
+import com.budgetly.api.document.UserDocument;
+import com.budgetly.api.repository.CategoryRepository;
+import com.budgetly.api.repository.DeviceTokenRepository;
+import com.budgetly.api.repository.FamilyGroupRepository;
+import com.budgetly.api.repository.FamilyMemberRepository;
+import com.budgetly.api.repository.MessageRepository;
+import com.budgetly.api.repository.PatternRegistryRepository;
+import com.budgetly.api.repository.RejectedPatternRepository;
+import com.budgetly.api.repository.TransactionRepository;
+import com.budgetly.api.repository.UserRepository;
 import com.budgetly.api.security.JwtTokenProvider;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;

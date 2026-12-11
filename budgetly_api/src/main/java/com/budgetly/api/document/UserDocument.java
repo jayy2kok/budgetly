@@ -9,6 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/** An authenticated application user, keyed by their Google account and email. */
 @Data
 @Builder
 @NoArgsConstructor

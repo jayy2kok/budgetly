@@ -1,13 +1,18 @@
 package com.budgetly.api.controller;
 
 import com.budgetly.api.generated.controller.DashboardApi;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.BudgetSummary;
+import com.budgetly.api.generated.model.DashboardData;
+import com.budgetly.api.generated.model.FamilyGroup;
+import com.budgetly.api.generated.model.UpdateBudgetRequest;
 import com.budgetly.api.service.DashboardService;
 import com.budgetly.api.service.FamilyGroupService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+/** REST controller for the dashboard API: spending overview, budget summary, and budget updates. */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

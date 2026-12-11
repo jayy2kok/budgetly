@@ -11,6 +11,7 @@ public class TestGoogleTokenVerifier extends GoogleTokenVerifier {
 
   private GoogleIdToken.Payload nextPayload = null;
 
+  /** Creates a verifier bound to the test client id. */
   public TestGoogleTokenVerifier() {
     super("test-client-id");
   }

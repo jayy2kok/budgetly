@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+/** Once-per-request filter that authenticates a request from its Bearer JWT. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

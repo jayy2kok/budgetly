@@ -1,7 +1,13 @@
 package com.budgetly.api.e2e;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.budgetly.api.document.FamilyGroupDocument;
 import com.budgetly.api.document.FamilyMemberDocument;
@@ -10,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** E2E tests for Family Group API: /api/v1/families/* */
+/** E2E tests for Family Group API: /api/v1/families/*. */
 class FamilyGroupE2ETest extends BaseE2ETest {
 
   // ── Create Family ───────────────────────────────────────────

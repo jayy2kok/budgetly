@@ -21,6 +21,7 @@ public class SmsAnalyzerPrompt {
 
   private final String template;
 
+  /** Creates the renderer, loading the shared prompt template from the classpath. */
   public SmsAnalyzerPrompt() {
     this.template = loadPrompt();
   }

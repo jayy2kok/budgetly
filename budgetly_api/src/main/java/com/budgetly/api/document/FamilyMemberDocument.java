@@ -9,6 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/** One user's membership in a family group, with their role, status and join time. */
 @Data
 @Builder
 @NoArgsConstructor

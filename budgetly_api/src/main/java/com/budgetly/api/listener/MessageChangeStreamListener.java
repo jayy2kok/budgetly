@@ -35,6 +35,10 @@ import org.springframework.data.mongodb.core.messaging.MessageListenerContainer;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 
+/**
+ * Consumes bulk-ingested SMS messages from a MongoDB change stream and turns them into
+ * transactions, first via registered anchor templates and otherwise via LLM analysis.
+ */
 @Slf4j
 @Component
 @ConditionalOnProperty(
@@ -68,6 +72,7 @@ public class MessageChangeStreamListener {
     return container != null && container.isRunning();
   }
 
+  /** Creates the listener with its repositories, parsers and change-stream configuration. */
   public MessageChangeStreamListener(
       MongoTemplate mongoTemplate,
       MessageRepository messageRepository,
@@ -96,6 +101,7 @@ public class MessageChangeStreamListener {
         "budgetly.message.change-stream.lag.milliseconds", changeStreamLagMillis);
   }
 
+  /** Starts the listener container and registers the filtered change-stream request. */
   @PostConstruct
   public void start() {
     log.info("Starting Message Change Stream Listener...");
@@ -348,10 +354,18 @@ public class MessageChangeStreamListener {
     Map<String, Object> parsedData = new HashMap<>();
     parsedData.put("amount", amount);
     parsedData.put("merchant", merchant);
-    if (accountLast4 != null) parsedData.put("accountLast4", accountLast4);
-    if (bankName != null) parsedData.put("bankName", bankName);
-    if (notes != null) parsedData.put("notes", notes);
-    if (timestampRaw != null) parsedData.put("timestamp", timestampRaw);
+    if (accountLast4 != null) {
+      parsedData.put("accountLast4", accountLast4);
+    }
+    if (bankName != null) {
+      parsedData.put("bankName", bankName);
+    }
+    if (notes != null) {
+      parsedData.put("notes", notes);
+    }
+    if (timestampRaw != null) {
+      parsedData.put("timestamp", timestampRaw);
+    }
     doc.setParsedTransactionData(parsedData);
 
     io.micrometer.core.instrument.Metrics.counter("budgetly.message.pattern.cache-hit").increment();
@@ -364,7 +378,9 @@ public class MessageChangeStreamListener {
 
   private Double amountOf(Map<String, String> parsed, Map<String, String> em) {
     String raw = fieldOf(parsed, em, "amount");
-    if (raw == null) return null;
+    if (raw == null) {
+      return null;
+    }
     try {
       return Double.valueOf(raw.replace(",", "").trim());
     } catch (NumberFormatException e) {
@@ -484,15 +500,22 @@ public class MessageChangeStreamListener {
     doc.setMatchedPatternId(savedPattern != null ? savedPattern.getId() : null);
 
     Map<String, Object> parsedDataMap = new HashMap<>();
-    if (llmResult.getAmount() != null) parsedDataMap.put("amount", llmResult.getAmount());
-    if (llmResult.getMerchant() != null) parsedDataMap.put("merchant", llmResult.getMerchant());
-    if (llmResult.getTransactionType() != null)
+    if (llmResult.getAmount() != null) {
+      parsedDataMap.put("amount", llmResult.getAmount());
+    }
+    if (llmResult.getMerchant() != null) {
+      parsedDataMap.put("merchant", llmResult.getMerchant());
+    }
+    if (llmResult.getTransactionType() != null) {
       parsedDataMap.put("transactionType", llmResult.getTransactionType());
-    if (llmResult.getCategory() != null && !llmResult.getCategory().isBlank())
+    }
+    if (llmResult.getCategory() != null && !llmResult.getCategory().isBlank()) {
       parsedDataMap.put("category", llmResult.getCategory());
+    }
     doc.setParsedTransactionData(parsedDataMap);
   }
 
+  /** Stops the listener container so no further change events are consumed. */
   @PreDestroy
   public void stop() {
     log.info("Stopping Message Change Stream Listener container...");

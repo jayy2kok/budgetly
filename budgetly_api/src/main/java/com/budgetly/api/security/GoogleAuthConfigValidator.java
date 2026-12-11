@@ -20,6 +20,7 @@ public class GoogleAuthConfigValidator implements InitializingBean {
   private final String clientId;
   private final String activeProfile;
 
+  /** Creates the validator from the configured client ID and active profile. */
   public GoogleAuthConfigValidator(
       @Value("${google.client-id:}") String clientId,
       @Value("${spring.profiles.active:}") String activeProfile) {

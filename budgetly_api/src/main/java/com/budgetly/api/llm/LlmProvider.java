@@ -2,6 +2,7 @@ package com.budgetly.api.llm;
 
 import java.util.List;
 
+/** Abstraction over an LLM used to classify an SMS and extract its transaction fields. */
 public interface LlmProvider {
   /**
    * Analyses a raw SMS message and returns structured financial data.

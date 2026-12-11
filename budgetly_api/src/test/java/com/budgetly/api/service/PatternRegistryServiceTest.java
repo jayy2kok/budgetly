@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.budgetly.api.document.FamilyMemberDocument;
 import com.budgetly.api.document.HiddenPatternDocument;
@@ -618,7 +622,7 @@ class PatternRegistryServiceTest {
 
   @Test
   void getPatternSenders_countsOnlyMatchablePatterns() {
-    SmsPatternDocument global = globalPattern("g1");
+    final SmsPatternDocument global = globalPattern("g1");
     SmsPatternDocument hiddenGlobal = globalPattern("g2");
     hiddenGlobal.setSender("SBIUPI");
     SmsPatternDocument disabled = familyPattern("f1", "fam-1", "u1", 1);

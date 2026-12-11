@@ -3,7 +3,10 @@ package com.budgetly.api.service;
 import com.budgetly.api.document.UserDocument;
 import com.budgetly.api.exception.AuthNotConfiguredException;
 import com.budgetly.api.exception.ResourceNotFoundException;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.AuthResponse;
+import com.budgetly.api.generated.model.GoogleSignInRequest;
+import com.budgetly.api.generated.model.RefreshTokenRequest;
+import com.budgetly.api.generated.model.User;
 import com.budgetly.api.repository.UserRepository;
 import com.budgetly.api.security.GoogleAuthConfigValidator;
 import com.budgetly.api.security.GoogleTokenVerifier;
@@ -15,6 +18,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+/**
+ * Handles user authentication: verifying Google ID tokens, issuing JWT access/refresh token pairs,
+ * and resolving the authenticated user.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,6 +32,10 @@ public class AuthService {
   private final JwtTokenProvider jwtTokenProvider;
   private final UserRepository userRepository;
 
+  /**
+   * Verifies a Google ID token and signs the user in, creating the user record on first sign-in and
+   * refreshing the stored profile on subsequent ones. Returns a fresh access/refresh token pair.
+   */
   public AuthResponse googleSignIn(GoogleSignInRequest request) {
     // Surface a misconfigured server (missing/placeholder GOOGLE_CLIENT_ID) as 503
     // instead of letting every attempt degrade into an opaque 400 "invalid token".
@@ -69,7 +80,9 @@ public class AuthService {
       user.setAvatarUrl(avatarUrl);
       dirty = true;
     }
-    if (dirty) userRepository.save(user);
+    if (dirty) {
+      userRepository.save(user);
+    }
 
     String accessToken = jwtTokenProvider.generateAccessToken(user.getId());
     String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
@@ -82,6 +95,10 @@ public class AuthService {
     return response;
   }
 
+  /**
+   * Exchanges a valid refresh token for a new access/refresh token pair, re-issuing both so refresh
+   * tokens rotate on every use.
+   */
   public AuthResponse refreshToken(RefreshTokenRequest request) {
     String refreshToken = request.getRefreshToken();
     if (!jwtTokenProvider.validateToken(refreshToken)) {
@@ -104,6 +121,7 @@ public class AuthService {
     return response;
   }
 
+  /** Loads the authenticated user's profile DTO. */
   public User getCurrentUser(String userId) {
     UserDocument user =
         userRepository
@@ -112,6 +130,7 @@ public class AuthService {
     return toUserDto(user);
   }
 
+  /** Maps a user document to the API {@link User} DTO shared by auth and member endpoints. */
   public static User toUserDto(UserDocument doc) {
     User dto = new User();
     dto.setId(doc.getId());
@@ -133,6 +152,7 @@ public class AuthService {
     return dto;
   }
 
+  /** Loads the user's raw document or throws a 404 when the id is unknown. */
   public UserDocument getUserDocument(String userId) {
     return userRepository
         .findById(userId)

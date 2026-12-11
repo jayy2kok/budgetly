@@ -11,22 +11,28 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/** Maps domain and framework exceptions to JSON error responses with a consistent body shape. */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+  /** Maps a missing resource to HTTP 404. */
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<Map<String, Object>> handleNotFound(
       ResourceNotFoundException ex, HttpServletRequest request) {
     return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
   }
 
+  /** Maps an authorization failure to HTTP 403. */
   @ExceptionHandler(ForbiddenException.class)
   public ResponseEntity<Map<String, Object>> handleForbidden(
       ForbiddenException ex, HttpServletRequest request) {
     return buildError(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI());
   }
 
+  /**
+   * Maps missing auth configuration to HTTP 503 so clients can tell it apart from an invalid token.
+   */
   @ExceptionHandler(AuthNotConfiguredException.class)
   public ResponseEntity<Map<String, Object>> handleAuthNotConfigured(
       AuthNotConfiguredException ex, HttpServletRequest request) {
@@ -34,6 +40,7 @@ public class GlobalExceptionHandler {
     return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request.getRequestURI());
   }
 
+  /** Maps an invalid argument to HTTP 400. */
   @ExceptionHandler(IllegalArgumentException.class)
   public ResponseEntity<Map<String, Object>> handleBadRequest(
       IllegalArgumentException ex, HttpServletRequest request) {
@@ -52,12 +59,14 @@ public class GlobalExceptionHandler {
     return buildError(HttpStatus.BAD_REQUEST, message, request.getRequestURI());
   }
 
+  /** Maps an illegal state, such as a conflicting write, to HTTP 409. */
   @ExceptionHandler(IllegalStateException.class)
   public ResponseEntity<Map<String, Object>> handleIllegalState(
       IllegalStateException ex, HttpServletRequest request) {
     return buildError(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
   }
 
+  /** Maps any unhandled exception to HTTP 500 without leaking internal details. */
   @ExceptionHandler(Exception.class)
   public ResponseEntity<Map<String, Object>> handleGeneral(
       Exception ex, HttpServletRequest request) {

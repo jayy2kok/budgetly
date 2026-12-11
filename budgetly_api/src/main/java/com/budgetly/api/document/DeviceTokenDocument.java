@@ -30,7 +30,7 @@ public class DeviceTokenDocument {
   @Indexed(unique = true)
   private String token;
 
-  /** ANDROID | IOS | WEB */
+  /** Push platform: {@code ANDROID}, {@code IOS} or {@code WEB}. */
   private String platform;
 
   private String deviceId;

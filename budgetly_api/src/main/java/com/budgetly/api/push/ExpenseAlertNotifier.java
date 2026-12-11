@@ -44,6 +44,7 @@ public class ExpenseAlertNotifier {
   /** Content of one alert, separated from transport for unit testing. */
   public record AlertContent(String title, String body, Map<String, String> data) {}
 
+  /** Notifies the other active family members when an expense transaction is created. */
   public void onTransactionCreated(TransactionDocument transaction, String actorUserId) {
     try {
       if (!shouldNotify(transaction)) {
@@ -113,7 +114,7 @@ public class ExpenseAlertNotifier {
   static AlertContent composeAlert(
       String familyName, String actorName, TransactionDocument transaction) {
     String merchant = transaction.getMerchant();
-    String body =
+    final String body =
         actorName
             + " added "
             + formatAmount(transaction)

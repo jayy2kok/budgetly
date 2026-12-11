@@ -17,6 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/**
+ * Persists bulk SMS messages uploaded by clients so the change-stream listener can parse them into
+ * transactions.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,6 +31,10 @@ public class MessageService {
   @Value("${budgetly.change-stream.max-batch-size:500}")
   private int maxBatchSize;
 
+  /**
+   * Accepts a batch of client-uploaded SMS messages for asynchronous parsing, persisting them in
+   * the PENDING state and returning the stored documents immediately (HTTP 202 contract).
+   */
   public CompletableFuture<BulkMessageResponse> bulkInsertMessages(
       String userId, BulkMessageRequest request) {
     if (request.getMessages() == null || request.getMessages().isEmpty()) {
@@ -69,6 +77,7 @@ public class MessageService {
     return CompletableFuture.completedFuture(response);
   }
 
+  /** Maps a message document to the API {@link Message} DTO, tolerating unknown enum values. */
   public Message toMessageDto(MessageDocument doc) {
     Message dto = new Message();
     dto.setId(doc.getId());
@@ -81,23 +90,27 @@ public class MessageService {
       try {
         dto.setStatus(MessageStatus.fromValue(doc.getStatus()));
       } catch (Exception ignored) {
+        // unknown stored enum value; leave the DTO field unset
       }
     }
     if (doc.getParseSource() != null) {
       try {
         dto.setParseSource(ParseSource.fromValue(doc.getParseSource()));
       } catch (Exception ignored) {
+        // unknown stored enum value; leave the DTO field unset
       }
     }
     if (doc.getNonFinancialCategory() != null) {
       try {
         dto.setNonFinancialCategory(NonFinancialCategory.fromValue(doc.getNonFinancialCategory()));
       } catch (Exception ignored) {
+        // unknown stored enum value; leave the DTO field unset
       }
     }
     dto.setMatchedPatternId(doc.getMatchedPatternId());
-    if (doc.getReceivedAt() != null)
+    if (doc.getReceivedAt() != null) {
       dto.setReceivedAt(doc.getReceivedAt().atOffset(ZoneOffset.UTC));
+    }
     dto.setErrorMessage(doc.getErrorMessage());
     return dto;
   }

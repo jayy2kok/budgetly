@@ -6,14 +6,27 @@ import com.budgetly.api.document.RejectedPatternDocument;
 import com.budgetly.api.document.SmsPatternDocument;
 import com.budgetly.api.exception.ForbiddenException;
 import com.budgetly.api.exception.ResourceNotFoundException;
-import com.budgetly.api.generated.model.*;
+import com.budgetly.api.generated.model.CreatePatternRequest;
+import com.budgetly.api.generated.model.ExtractionMap;
+import com.budgetly.api.generated.model.PatternReportRequest;
+import com.budgetly.api.generated.model.PatternScope;
+import com.budgetly.api.generated.model.PatternSource;
+import com.budgetly.api.generated.model.PatternStatsResponse;
+import com.budgetly.api.generated.model.SmsPattern;
+import com.budgetly.api.generated.model.UpdatePatternRequest;
 import com.budgetly.api.repository.FamilyMemberRepository;
 import com.budgetly.api.repository.HiddenPatternRepository;
 import com.budgetly.api.repository.PatternRegistryRepository;
 import com.budgetly.api.repository.RejectedPatternRepository;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +37,11 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+/**
+ * Manages the user-authored SMS pattern registry: family-scoped and global templates, their
+ * visibility (hides, reports, auto-disable), copy-on-write edits of globals, and promotion of
+ * heavily used family patterns into the shared global library.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -188,13 +206,13 @@ public class PatternRegistryService {
         patternRepository.findVisibleForFamily(familyGroupId).stream()
             .filter(SmsPatternDocument::isActive)
             .collect(Collectors.toList());
-    long totalUsage = active.stream().mapToLong(SmsPatternDocument::getUsageCount).sum();
     Map<String, long[]> senderStats = new LinkedHashMap<>();
     for (SmsPatternDocument p : active) {
       senderStats.computeIfAbsent(p.getSender(), k -> new long[] {0, 0});
       senderStats.get(p.getSender())[0]++;
       senderStats.get(p.getSender())[1] += p.getUsageCount();
     }
+    final long totalUsage = active.stream().mapToLong(SmsPatternDocument::getUsageCount).sum();
 
     PatternStatsResponse stats = new PatternStatsResponse();
     stats.setTotalPatterns(active.size());
@@ -204,6 +222,9 @@ public class PatternRegistryService {
     return stats;
   }
 
+  /**
+   * Persists a pattern document, bypassing the request validation done by {@code createPattern}.
+   */
   public SmsPatternDocument savePattern(SmsPatternDocument doc) {
     return patternRepository.save(doc);
   }
@@ -424,7 +445,9 @@ public class PatternRegistryService {
    * returned.
    */
   public List<SmsPatternDocument> findActiveBySender(String sender, String familyGroupId) {
-    if (sender == null) return List.of();
+    if (sender == null) {
+      return List.of();
+    }
     if (familyGroupId == null) {
       return patternRepository.findBySenderAndActiveTrue(sender).stream()
           .filter(p -> !SmsPatternDocument.SCOPE_FAMILY.equals(p.getScope()))
@@ -449,10 +472,14 @@ public class PatternRegistryService {
         .collect(Collectors.toList());
   }
 
+  /** Serializes a pattern document to the API DTO, without the hidden-for-family flag. */
   public SmsPattern toDto(SmsPatternDocument doc) {
     return toDto(doc, false);
   }
 
+  /**
+   * Serializes a pattern document to the API DTO, marking it hidden for the family if requested.
+   */
   public SmsPattern toDto(SmsPatternDocument doc, boolean hiddenForFamily) {
     SmsPattern dto = new SmsPattern();
     dto.setId(doc.getId());
@@ -471,8 +498,12 @@ public class PatternRegistryService {
             doc.getSource() != null ? doc.getSource() : SmsPatternDocument.SOURCE_LLM));
     dto.setActive(doc.isActive());
     dto.setHiddenForFamily(hiddenForFamily);
-    if (doc.getCreatedAt() != null) dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
-    if (doc.getUpdatedAt() != null) dto.setUpdatedAt(doc.getUpdatedAt().atOffset(ZoneOffset.UTC));
+    if (doc.getCreatedAt() != null) {
+      dto.setCreatedAt(doc.getCreatedAt().atOffset(ZoneOffset.UTC));
+    }
+    if (doc.getUpdatedAt() != null) {
+      dto.setUpdatedAt(doc.getUpdatedAt().atOffset(ZoneOffset.UTC));
+    }
 
     dto.setExtractionMap(toExtractionMap(doc.getExtractionMap()));
     dto.setFixedValues(
@@ -581,7 +612,10 @@ public class PatternRegistryService {
     return toDto(copy);
   }
 
-  /** fixedValues: omitted/empty leaves them unchanged, JSON null clears them. */
+  /**
+   * Applies the fixedValues portion of an update: omitted or empty leaves them unchanged, JSON null
+   * clears them.
+   */
   private void applyFixedValues(SmsPatternDocument doc, UpdatePatternRequest request) {
     // Generated models default the map to an empty map when the field is
     // omitted, so empty means "unchanged"; JSON null explicitly clears it.
@@ -618,7 +652,9 @@ public class PatternRegistryService {
   }
 
   private String requireText(String value, String message) {
-    if (value == null || value.isBlank()) throw new IllegalArgumentException(message);
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException(message);
+    }
     return value.trim();
   }
 
@@ -636,7 +672,9 @@ public class PatternRegistryService {
    * corrupt every matching message.
    */
   private Map<String, String> cleanFixedValues(Map<String, String> values) {
-    if (values == null || values.isEmpty()) return null;
+    if (values == null || values.isEmpty()) {
+      return null;
+    }
     Map<String, String> cleaned = new LinkedHashMap<>();
     for (Map.Entry<String, String> entry : values.entrySet()) {
       String field = entry.getKey();
@@ -697,23 +735,37 @@ public class PatternRegistryService {
     }
   }
 
-  /** Converts an OpenAPI ExtractionMap to the document's Map<String,String>. */
+  /** Converts an OpenAPI ExtractionMap to the document's string-to-string map. */
   private Map<String, String> extractionMapOf(ExtractionMap em) {
-    if (em == null) return null;
+    if (em == null) {
+      return null;
+    }
     Map<String, String> map = new LinkedHashMap<>();
     map.put("amount", em.getAmount());
-    if (em.getMerchant() != null) map.put("merchant", em.getMerchant());
-    if (em.getTimestamp() != null) map.put("timestamp", em.getTimestamp());
-    if (em.getAccountLast4() != null) map.put("accountLast4", em.getAccountLast4());
-    if (em.getType() != null) map.put("type", em.getType());
-    if (em.getNotes() != null) map.put("notes", em.getNotes());
+    if (em.getMerchant() != null) {
+      map.put("merchant", em.getMerchant());
+    }
+    if (em.getTimestamp() != null) {
+      map.put("timestamp", em.getTimestamp());
+    }
+    if (em.getAccountLast4() != null) {
+      map.put("accountLast4", em.getAccountLast4());
+    }
+    if (em.getType() != null) {
+      map.put("type", em.getType());
+    }
+    if (em.getNotes() != null) {
+      map.put("notes", em.getNotes());
+    }
     return map;
   }
 
-  /** Converts the document's Map<String,String> to an OpenAPI ExtractionMap (never null). */
+  /** Converts the document's string-to-string map back to an OpenAPI ExtractionMap (never null). */
   private ExtractionMap toExtractionMap(Map<String, String> source) {
     ExtractionMap em = new ExtractionMap();
-    if (source == null) return em;
+    if (source == null) {
+      return em;
+    }
     em.setAmount(source.get("amount"));
     em.setMerchant(source.get("merchant"));
     em.setTimestamp(source.get("timestamp"));

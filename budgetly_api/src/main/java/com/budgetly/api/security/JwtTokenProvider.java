@@ -1,6 +1,8 @@
 package com.budgetly.api.security;
 
-import io.jsonwebtoken.*;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import java.util.Date;
@@ -9,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/** Issues and validates the HMAC-signed JWTs used for API access and refresh tokens. */
 @Slf4j
 @Component
 public class JwtTokenProvider {
@@ -17,6 +20,7 @@ public class JwtTokenProvider {
   private final long expirationMs;
   private final long refreshExpirationMs;
 
+  /** Creates the provider, deriving the signing key from the configured secret. */
   public JwtTokenProvider(
       @Value("${jwt.secret}") String secret,
       @Value("${jwt.expiration}") long expirationMs,
@@ -33,10 +37,12 @@ public class JwtTokenProvider {
     this.refreshExpirationMs = refreshExpirationMs;
   }
 
+  /** Issues a short-lived access token for the user. */
   public String generateAccessToken(String userId) {
     return buildToken(userId, expirationMs, "access");
   }
 
+  /** Issues a long-lived refresh token for the user. */
   public String generateRefreshToken(String userId) {
     return buildToken(userId, refreshExpirationMs, "refresh");
   }
@@ -53,10 +59,12 @@ public class JwtTokenProvider {
         .compact();
   }
 
+  /** Returns the user id stored as the token subject. */
   public String getUserIdFromToken(String token) {
     return parseClaims(token).getSubject();
   }
 
+  /** Whether the token is well-formed and correctly signed. */
   public boolean validateToken(String token) {
     try {
       parseClaims(token);

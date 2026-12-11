@@ -12,6 +12,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+/**
+ * Stateless JWT security: public auth and health endpoints stay open, every other request must
+ * carry a valid token, and the JWT filter runs before username/password authentication.
+ */
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
@@ -19,6 +23,7 @@ public class SecurityConfig {
 
   private final JwtAuthFilter jwtAuthFilter;
 
+  /** Builds the stateless filter chain that authenticates non-public requests via JWT. */
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)

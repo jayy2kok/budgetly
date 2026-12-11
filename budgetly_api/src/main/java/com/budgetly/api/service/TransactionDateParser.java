@@ -82,27 +82,35 @@ public class TransactionDateParser {
   }
 
   /**
+   * Parses a full date+time value, trying ISO instant, ISO offset, and the local date-time formats
+   * in order.
+   *
    * @return the parsed date+time instant, or null when the value carries no time.
    */
   private Instant parseDateTime(String value, java.time.ZoneId defaultZone) {
     try {
       return Instant.parse(value);
     } catch (DateTimeParseException ignored) {
+      // not an ISO instant; fall through to the next parser
     }
     try {
       return OffsetDateTime.parse(value).toInstant();
     } catch (DateTimeParseException ignored) {
+      // not an ISO offset date-time; fall through to the next parser
     }
     for (DateTimeFormatter f : DATE_TIME_FORMATS) {
       try {
         return LocalDateTime.parse(value, f).atZone(defaultZone).toInstant();
       } catch (DateTimeParseException ignored) {
+        // not in this pattern; fall through to the next parser
       }
     }
     return null;
   }
 
   /**
+   * Parses a date-only value against the supported date formats.
+   *
    * @return the parsed date, or null when the value is not a supported date-only format.
    */
   private LocalDate parseDateOnly(String value) {
@@ -110,12 +118,16 @@ public class TransactionDateParser {
       try {
         return LocalDate.parse(value, f);
       } catch (DateTimeParseException ignored) {
+        // not in this pattern; fall through to the next parser
       }
     }
     return null;
   }
 
   /**
+   * Parses a timestamp against every supported format, resolving zone-less values against the given
+   * zone.
+   *
    * @return the parsed instant, or {@link Optional#empty()} when the value is null/blank or not in
    *     a supported format. Zone-less date-times are resolved against {@code defaultZone}.
    */
@@ -129,10 +141,12 @@ public class TransactionDateParser {
     try {
       return java.util.Optional.of(Instant.parse(t));
     } catch (DateTimeParseException ignored) {
+      // not an ISO instant; fall through to the next parser
     }
     try {
       return java.util.Optional.of(OffsetDateTime.parse(t).toInstant());
     } catch (DateTimeParseException ignored) {
+      // not an ISO offset date-time; fall through to the next parser
     }
 
     // Date + time, no zone → defaultZone.
@@ -140,6 +154,7 @@ public class TransactionDateParser {
       try {
         return java.util.Optional.of(LocalDateTime.parse(t, f).atZone(defaultZone).toInstant());
       } catch (DateTimeParseException ignored) {
+        // not in this pattern; fall through to the next parser
       }
     }
 
@@ -148,12 +163,16 @@ public class TransactionDateParser {
       try {
         return java.util.Optional.of(LocalDate.parse(t, f).atStartOfDay(defaultZone).toInstant());
       } catch (DateTimeParseException ignored) {
+        // not in this pattern; fall through to the next parser
       }
     }
     return java.util.Optional.empty();
   }
 
   /**
+   * Parses a timestamp as {@link #parse(String, java.time.ZoneId)}, treating zone-less values as
+   * UTC.
+   *
    * @return the parsed instant, or {@link Optional#empty()} when the value is null/blank or not in
    *     a supported format. Zone-less values are treated as UTC.
    */

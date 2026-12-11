@@ -14,6 +14,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
+/**
+ * LLM provider backed by the Google Gemini generateContent API, enabled with {@code
+ * llm.provider=gemini}.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -77,7 +81,9 @@ public class GeminiLlmProvider implements LlmProvider {
     if (text.startsWith("```")) {
       int start = text.indexOf('\n') + 1;
       int end = text.lastIndexOf("```");
-      if (end > start) text = text.substring(start, end).trim();
+      if (end > start) {
+        text = text.substring(start, end).trim();
+      }
     }
     return text;
   }

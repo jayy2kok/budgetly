@@ -21,10 +21,12 @@ public class TestPushNotificationService implements PushNotificationService {
     }
   }
 
+  /** Returns a snapshot of the captured messages. */
   public List<PushMessage> sent() {
     return List.copyOf(sent);
   }
 
+  /** Clears all captured messages. */
   public void clear() {
     sent.clear();
   }
