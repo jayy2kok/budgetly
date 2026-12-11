@@ -26,6 +26,9 @@ public class SecurityConfig {
   /** Builds the stateless filter chain that authenticates non-public requests via JWT. */
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    // CodeQL java/spring-disabled-csrf-protection: CSRF protection is intentionally disabled —
+    // this is a stateless JWT API (no cookie/session), so there is no cross-origin state to forge.
+    // codeql[java/spring-disabled-csrf-protection]
     http.csrf(AbstractHttpConfigurer::disable)
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth ->
