@@ -19,6 +19,7 @@ Notes
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import re
@@ -30,10 +31,7 @@ ROW_RE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 
-QUERY = (
-    "content query --uri content://sms/ "
-    "--projection address:body:date:type"
-)
+QUERY = "content query --uri content://sms/ --projection address:body:date:type"
 
 
 def run(args: list[str]) -> str:
@@ -47,8 +45,7 @@ def run(args: list[str]) -> str:
     )
     if completed.returncode != 0:
         raise RuntimeError(
-            f"command failed ({completed.returncode}): {' '.join(args)}\n"
-            f"{completed.stderr.strip()}"
+            f"command failed ({completed.returncode}): {' '.join(args)}\n{completed.stderr.strip()}"
         )
     return completed.stdout
 
@@ -91,8 +88,7 @@ def main() -> int:
     if not serial:
         devices = list_devices()
         if not devices:
-            print("No adb devices found. Connect a phone with USB debugging on.",
-                  file=sys.stderr)
+            print("No adb devices found. Connect a phone with USB debugging on.", file=sys.stderr)
             return 1
         serial = devices[0]
 
@@ -110,19 +106,14 @@ def main() -> int:
         return 1
 
     device = serial
-    try:
+    with contextlib.suppress(RuntimeError):
         device = run(["adb", "-s", serial, "shell", "getprop ro.product.model"]).strip() or serial
-    except RuntimeError:
-        pass
 
     payload = {
         "description": (
-            f"{len(selected)} real Android SMS inbox messages captured "
-            "for Budgetly test fixtures."
+            f"{len(selected)} real Android SMS inbox messages captured for Budgetly test fixtures."
         ),
-        "capturedAt": datetime.datetime.now(
-            datetime.timezone.utc
-        ).isoformat(timespec="seconds"),
+        "capturedAt": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "device": device,
         "source": (
             "adb shell content query --uri content://sms/ "
@@ -144,12 +135,8 @@ def main() -> int:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
 
-    newest = datetime.datetime.fromtimestamp(
-        selected[0]["date"] / 1000, datetime.timezone.utc
-    )
-    oldest = datetime.datetime.fromtimestamp(
-        selected[-1]["date"] / 1000, datetime.timezone.utc
-    )
+    newest = datetime.datetime.fromtimestamp(selected[0]["date"] / 1000, datetime.UTC)
+    oldest = datetime.datetime.fromtimestamp(selected[-1]["date"] / 1000, datetime.UTC)
     print(
         f"Wrote {len(selected)} messages to {args.out} "
         f"(newest {newest.isoformat()}, oldest {oldest.isoformat()})"

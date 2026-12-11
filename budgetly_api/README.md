@@ -78,8 +78,14 @@ The repackaged executable JAR will be located at `target/budgetly-api-1.0.0-SNAP
 # Run all unit and E2E tests (uses embedded Flapdoodle MongoDB 8.3.2)
 ./mvnw test
 
-# Full build and verification
+# Full build and verification (includes the Checkstyle gate)
 ./mvnw verify
+
+# Checkstyle only (Google Java Style; config: config/checkstyle/google_checks.xml)
+./mvnw checkstyle:check
+
+# Reformat sources with google-java-format before committing
+java -jar google-java-format.jar --replace $(find src -name '*.java')
 ```
 
 ---

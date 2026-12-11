@@ -3,4 +3,28 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+  errors:
+    # Lint gates: promote style lints to errors so `flutter analyze` fails the build.
+    unused_import: error
+    unused_local_variable: error
+    dead_code: error
+    avoid_print: error
+    prefer_const_constructors: error
+    prefer_const_constructors_in_immutables: error
+    prefer_const_declarations: error
+    prefer_const_literals_to_create_immutables: error
+    unnecessary_const: error
+    unnecessary_new: error
+    unnecessary_this: error
+    await_only_futures: error
+    unawaited_futures: error
+    avoid_unnecessary_containers: error
+    prefer_final_locals: error
+    prefer_single_quotes: error
+    always_declare_return_types: error
+    cascade_invocations: error
+    omit_local_variable_types: error
+    unnecessary_lambdas: error
+    unnecessary_string_interpolations: error
+    use_key_in_widget_constructors: error
 include: package:flutter_lints/flutter.yaml

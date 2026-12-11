@@ -1,0 +1,28 @@
+# Ruff lint/format gate for the utility Python scripts in this repo
+# (download_screens.py, scripts/sms_samples/*.py).
+# Run: ruff check . && ruff format --check .
+target-version = "py314"
+line-length = 100
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+    "C4",  # flake8-comprehensions
+    "RUF", # ruff-specific
+]
+
+[lint.isort]
+# Google Python Style import ordering: future / stdlib / third-party / first-party.
+known-first-party = ["budgetly"]
+
+[format]
+# Google Python Style formatting (4-space indent, double quotes).
+quote-style = "double"
+indent-style = "space"
