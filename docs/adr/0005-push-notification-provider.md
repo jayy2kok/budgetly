@@ -7,7 +7,7 @@ Accepted
 Issue #53 (plan §4.4) requires push notifications when an expense is created, so other family members see an alert on their devices. Two constraints shape the choice:
 
 - The project has **no Firebase project** (no `google-services.json`, no `firebase_messaging` wiring) and we did not want to require one to keep the rest of the backend + client tests green in CI and locally.
-- CLAUDE.md mandates the smallest working change and no premature abstraction, while still delivering a real, usable mechanism (not just stubs).
+- [`AGENTS.md`](../../AGENTS.md) mandates the smallest working change and no premature abstraction, while still delivering a real, usable mechanism (not just stubs).
 
 The Flutter client also needs to receive and route notifications without being locked to a single vendor, and the backend must remain a plain Spring Boot service with no heavy push SDK on the critical path of transaction creation.
 
@@ -35,5 +35,5 @@ The Flutter client also needs to receive and route notifications without being l
 ## Consequences
 - The feature ships and is testable end-to-end today with the `log` provider; switching to real delivery is a config change (`push.provider=fcm` + service-account credentials).
 - No new backend dependencies; no Firebase requirement for local development or CI.
-- Real FCM delivery and the manual-verification acceptance step remain **blocked** until a Firebase project + `google-services.json` (or a `firebase_messaging` adapter) is provided. This is tracked in `TODO.md`.
+- Real FCM delivery and the manual-verification acceptance step remain **blocked** until a Firebase project + `google-services.json` (or a `firebase_messaging` adapter) is provided. This is tracked in [`docs/TODO.md`](../TODO.md).
 - The `data` payload (`type=EXPENSE_ALERT`, `transactionId`, `familyGroupId`) is the stable client contract for tap routing; the display `title`/`body` may change without breaking navigation.

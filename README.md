@@ -46,4 +46,5 @@ cd budgetly_api
 ```
 
 Refer to [budgetly_api/README.md](budgetly_api/README.md) for backend details and upgrade notes.
-Refer to [doc/adr/0004-upgrade-to-java-25-and-spring-boot-4.md](doc/adr/0004-upgrade-to-java-25-and-spring-boot-4.md) for the upgrade ADR.
+See [docs/README.md](docs/README.md) for the documentation index (requirements, design, ERD, TODO, plans, and ADRs).
+Refer to [docs/adr/0004-upgrade-to-java-25-and-spring-boot-4.md](docs/adr/0004-upgrade-to-java-25-and-spring-boot-4.md) for the upgrade ADR.

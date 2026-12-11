@@ -46,7 +46,7 @@ Also on the server, the listener consults the pattern registry before calling th
 (WORK-002): literal-anchor matching against the sender's active templates creates the
 transaction with `parseSource=REGEX_LOCAL` and zero LLM calls on cache hits, bumping
 `usageCount`. This keeps `AnchorParserService` and the client `SmsParserService` in parity
-(see `plans/token_template_sms_parsing.md`).
+(see `docs/plans/token_template_sms_parsing.md`).
 
 Still open: `/actuator/prometheus` exposure + change-stream lag metric (WORK-301); restart
 resume-token IT against live Mongo and a 1k–10k/s load test (WORK-302).

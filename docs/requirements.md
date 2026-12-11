@@ -65,7 +65,7 @@
 
 ### FR8 — Mobile App (Flutter)
 - **FR8.1** Bottom-nav shell with 4 tabs: Home (Dashboard), Feed, Budget, Settings.
-- **FR8.2** Screens: Login, Dashboard, Transaction Feed, Add Expense, Transaction Detail, Message Inbox (Recorded Transactions / Non-Transactions), Pattern Registry, Pattern Builder (create from an SMS; edit an existing pattern), Monthly Budget, Settings, Link Family, Join Family, Family Settings, Profile.
+- **FR8.2** Screens: Login, Dashboard, Transaction Feed, Add Expense, Transaction Detail, Message Inbox (Recorded Transactions / Non-Transactions), Pattern Registry, Pattern Builder (create from an SMS; edit an existing pattern), Monthly Budget, Settings, Link Family, Join Family, Family Settings, Profile, Backend URL (Settings → Developer).
 - **FR8.3** SMS permission consent dialog + on-demand inbox sync (all device SMS mirrored into the two tabs) and pattern-cache sync UX.
 - **FR8.4** Mock data layer (`data/mock`) for offline/dev and remote layer (`data/remote`, Dio) for the real API.
 
@@ -86,7 +86,7 @@
 | **NFR3** | **Async ingestion**: decoupled via MongoDB change streams (replica set), max batch size 500. |
 | **NFR4** | **Security**: Google OAuth audience validation, JJWT (HMAC) access/refresh tokens, role checks, CORS config. |
 | **NFR5** | **Observability**: Actuator (`health`, `info`, `metrics`, `prometheus`) + Prometheus registry. |
-| **NFR6** | **Testing gate**: RestAssured E2E API tests + Flutter widget/provider/service tests must pass; E2E smoke tests are the release gate (see CLAUDE.md). |
+| **NFR6** | **Testing gate**: RestAssured E2E API tests + Flutter widget/provider/service tests must pass; E2E smoke tests are the release gate (see [`AGENTS.md`](../AGENTS.md)). |
 | **NFR7** | **Currency**: INR default; multi-currency conversion via `CurrencyConversionService` (INR-base rates from `open.er-api.com`, 12h refresh). |
 | **NFR8** | **Local verification**: Docker Compose (`mongo:8.3` replica set + API). |
 
@@ -95,4 +95,4 @@
 - In-app notification center / history.
 - Release APK signing (see [TODO.md](TODO.md)).
 - Full multi-currency UI (transaction currency remains INR-first).
-- Change-stream lag metric + large-scale load testing.
+- `messages` PENDING backlog / resume-token age metrics + large-scale load testing.

@@ -62,8 +62,8 @@ Three constraints decide how far the upgrade can go:
 - Revisit this ADR when `de.flapdoodle.embed.mongo.spring4x` (or its successor)
   ships MongoDB 9.x support; at that point upgrade the driver to ≥ 5.12 and the
   server to 9.x together.
-- Documentation (`README.md`, `design.md`, `ERD.md`, `requirements.md`,
-  `plans/`) now states MongoDB 8.3.
+- Documentation (`README.md`, `docs/design.md`, `docs/ERD.md`, `docs/requirements.md`,
+  `docs/plans/`) now states MongoDB 8.3.
 
 ## Verification
 

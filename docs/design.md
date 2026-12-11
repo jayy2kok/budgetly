@@ -1,7 +1,7 @@
 # Budgetly — System Design
 
 > End-to-end design and component boundaries for the Budgetly family finance app.
-> Companion documents: [requirements.md](requirements.md), [ERD.md](ERD.md), [TODO.md](TODO.md), and ADRs in [`doc/adr/`](doc/adr/).
+> Companion documents: [requirements.md](requirements.md), [ERD.md](ERD.md), [TODO.md](TODO.md), and ADRs in [`adr/`](adr/).
 
 ## 1. Architecture Overview
 
@@ -90,6 +90,7 @@ budgetly_api/src/main/java/com/budgetly/api/
 │                     #   GoogleAuthConfigValidator
 ├── config/           # SecurityConfig, MongoConfig, CorsConfig
 ├── health/           # MessageProcessorHealthIndicator
+├── util/             # DateUtils (shared date helpers)
 └── exception/        # GlobalExceptionHandler + typed exceptions
 ```
 
@@ -204,7 +205,7 @@ flowchart TD
 
 ### 3.5 Push notifications for expense alerts
 
-Device-token registration and alert fan-out are provider-agnostic (see [ADR-0005](doc/adr/0005-push-notification-provider.md)):
+Device-token registration and alert fan-out are provider-agnostic (see [ADR-0005](adr/0005-push-notification-provider.md)):
 
 ```mermaid
 sequenceDiagram
@@ -225,7 +226,7 @@ sequenceDiagram
         App->>API: POST /api/v1/devices {token, platform, deviceId?}
         API->>SVC: register(ownerUserId, request)
         SVC->>DB: upsert (unique token → owner)
-        SVC-->>App: 201 / 204
+        SVC-->>App: 204
     end
 
     rect rgb(255, 244, 238)
@@ -354,8 +355,8 @@ flowchart LR
 ## 6. Configuration & Observability
 
 - Runtime config: `application.yml`, `application-docker.yml`, `application-test.yml`.
-- Key env: `GOOGLE_CLIENT_ID` (required), `JWT_SECRET`, `LLM_PROVIDER` (`openai` default / `gemini`), `OPENAI_*`, `SPRING_MONGODB_URI`, `BUDGETLY_CHANGE_STREAM_ENABLED`.
-- Push config: `push.provider` (`log` default / `fcm`), `push.fcm.project-id`, `push.fcm.service-account-file` (or inline credentials), `push.fcm.base-url` (defaults to the FCM HTTP v1 endpoint) — see [ADR-0005](doc/adr/0005-push-notification-provider.md).
+- Key env: `GOOGLE_CLIENT_ID` (required), `JWT_SECRET`, `LLM_PROVIDER` (`openai` default / `gemini`), `OPENAI_*`, `GEMINI_API_KEY` (for the `gemini` provider), `SPRING_MONGODB_URI`, `BUDGETLY_CHANGE_STREAM_ENABLED`.
+- Push config: `push.provider` (`log` default / `fcm`), `push.fcm.project-id`, `push.fcm.service-account-file` (or inline credentials), `push.fcm.base-url` (defaults to the FCM HTTP v1 endpoint) — see [ADR-0005](adr/0005-push-notification-provider.md).
 - Actuator: `/actuator/health`, `/actuator/prometheus`, `/actuator/metrics`.
 
 ### 6.1 Flutter backend base URL
@@ -382,11 +383,11 @@ flowchart LR
 | Push | `TestPushNotificationService` (`@Primary` in `TestBeanConfig`) | `DeviceE2ETest`, `ExpenseAlertE2ETest` assert registration/cleanup and alert gating with a mocked transport |
 | Flutter | `flutter test` (`app/test/`) | Widget + provider + service + model tests (`mocktail`); `push_messaging_service_test.dart`, `push_controller_test.dart` |
 | Flutter E2E | `flutter test integration_test -d <emulator>` (`app/integration_test/`) | Boot, auth, add-expense and SMS ingestion flows on the real widget tree with mocked services — see `app/integration_test/README.md` |
-| Release gate | E2E smoke tests | Per CLAUDE.md — run on the Android emulator before completion |
+| Release gate | E2E smoke tests | Per [`AGENTS.md`](../AGENTS.md) — run on the Android emulator before completion |
 
 ## 8. Decision Log
 
-Architecture decisions are recorded as ADRs in `doc/adr/`:
+Architecture decisions are recorded as ADRs in `docs/adr/`:
 - `0001-raw-google-oauth-and-custom-jwt.md` — raw Google OAuth 2.0 verification + custom JWT (no Firebase).
 - `0002-contract-first-openapi-generation.md` — contract-first OpenAPI code generation (`openapi-generator-maven-plugin`).
 - `0003-bulk-insert-change-stream.md` — bulk ingestion + change-stream consumer.
