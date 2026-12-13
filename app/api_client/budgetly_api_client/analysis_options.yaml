@@ -1,0 +1,13 @@
+analyzer:
+  language:
+    strict-inference: true
+    strict-raw-types: true
+    strict-casts: false
+  exclude:
+    - test/*.dart
+  errors:
+    deprecated_member_use_from_same_package: ignore
+    # Generated dart-dio API classes carry unused imports for error-response
+    # models and JsonObject; ignoring here keeps `dart analyze` clean without
+    # hand-editing generated files.
+    unused_import: ignore

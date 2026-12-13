@@ -11,7 +11,7 @@ flowchart TB
         UI[UI Screens<br/>go_router + Riverpod]
         PARSER[SmsInboxReader + SmsParserService<br/>literal-anchor match]
         CACHE[PatternCacheService]
-        REMOTE[Dio remote services<br/>JWT interceptor]
+        REMOTE[Generated OpenAPI client services<br/>budgetly_api_client dart-dio<br/>over shared Dio + JWT interceptor]
         MOCK[Mock services<br/>dev/offline]
         PUSH[PushMessagingService + PushController<br/>provider-agnostic adapter]
     end
@@ -356,6 +356,7 @@ flowchart LR
 
 - Runtime config: `application.yml`, `application-docker.yml`, `application-test.yml`.
 - Key env: `GOOGLE_CLIENT_ID` (required), `JWT_SECRET`, `LLM_PROVIDER` (`openai` default / `gemini`), `OPENAI_*`, `GEMINI_API_KEY` (for the `gemini` provider), `SPRING_MONGODB_URI`, `BUDGETLY_CHANGE_STREAM_ENABLED`.
+- Flutter API client: the app talks to the backend through the OpenAPI-generated dart-dio client `budgetly_api_client` (committed at `app/api_client/budgetly_api_client/`, regenerated from `budgetly_api/src/main/resources/api/budgetly-openapi.yml`); the `Remote*Service` adapters construct the generated `XxxApi` classes over the shared `ApiClient`/Dio so the JWT interceptor, 401 auto-refresh, and runtime base-URL override apply to every call.
 - Push config: `push.provider` (`log` default / `fcm`), `push.fcm.project-id`, `push.fcm.service-account-file` (or inline credentials), `push.fcm.base-url` (defaults to the FCM HTTP v1 endpoint) — see [ADR-0005](adr/0005-push-notification-provider.md).
 - Actuator: `/actuator/health`, `/actuator/prometheus`, `/actuator/metrics`.
 
