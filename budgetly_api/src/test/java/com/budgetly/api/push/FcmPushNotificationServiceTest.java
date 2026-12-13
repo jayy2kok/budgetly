@@ -61,6 +61,7 @@ class FcmPushNotificationServiceTest {
   private final List<CapturedRequest> captured = new CopyOnWriteArrayList<>();
   private final List<Throwable> handlerFailures = new CopyOnWriteArrayList<>();
   private final AtomicInteger tokenRequests = new AtomicInteger();
+  private final ConcurrentLinkedQueue<Integer> tokenStatuses = new ConcurrentLinkedQueue<>();
   private final ConcurrentLinkedQueue<Integer> fcmStatuses = new ConcurrentLinkedQueue<>();
 
   @BeforeEach
@@ -161,6 +162,41 @@ class FcmPushNotificationServiceTest {
     assertTrue(captured.isEmpty(), "no HTTP traffic expected when the key file path is blank");
   }
 
+  @Test
+  void send_oauthTokenExchangeFails_skipsSendingWithoutThrowing() throws Exception {
+    FcmPushNotificationService service = newService(PROJECT_ID, serviceAccountPath());
+    tokenStatuses.add(500);
+
+    assertDoesNotThrow(() -> sendSample(service));
+
+    assertEquals(1, tokenRequests.get(), "the token exchange must be attempted");
+    assertTrue(
+        requestsToFcm().isEmpty(), "no FCM call expected when the OAuth token exchange fails");
+  }
+
+  @Test
+  void send_malformedPrivateKey_skipsSendingWithoutThrowing() throws Exception {
+    String path = writeMalformedServiceAccount();
+    FcmPushNotificationService service = newService(PROJECT_ID, path);
+
+    assertDoesNotThrow(() -> sendSample(service));
+    assertTrue(captured.isEmpty(), "no HTTP traffic expected when the private key is malformed");
+  }
+
+  private String writeMalformedServiceAccount() throws IOException {
+    Path path = tempDir.resolve("malformed-service-account.json");
+    Map<String, String> account =
+        Map.of(
+            "type", "service_account",
+            "project_id", PROJECT_ID,
+            "client_email", CLIENT_EMAIL,
+            "token_uri", tokenUri,
+            "private_key", "not-a-pem-encoded-key");
+    Files.writeString(
+        path, objectMapper.writeValueAsString(account), StandardCharsets.UTF_8);
+    return path.toString();
+  }
+
   private FcmPushNotificationService newService(String projectId, String serviceAccountFile)
       throws Exception {
     FcmPushNotificationService service = new FcmPushNotificationService(objectMapper);
@@ -254,7 +290,13 @@ class FcmPushNotificationServiceTest {
     if (path.startsWith("/oauth2/token")) {
       tokenRequests.incrementAndGet();
       verifyJwtAssertion(asFormParams(body));
-      respond(exchange, 200, "{\"access_token\":\"" + ACCESS_TOKEN + "\",\"expires_in\":3600}");
+      Integer status = tokenStatuses.poll();
+      if (status == null || isSuccess(status)) {
+        respond(
+            exchange, 200, "{\"access_token\":\"" + ACCESS_TOKEN + "\",\"expires_in\":3600}");
+      } else {
+        respond(exchange, status, "{\"error\":\"invalid_grant\"}");
+      }
     } else if (path.startsWith("/v1/projects/")) {
       Integer status = fcmStatuses.poll();
       if (status == null || isSuccess(status)) {
