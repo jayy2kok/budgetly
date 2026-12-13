@@ -5,8 +5,10 @@ import 'api_client.dart';
 /// Real API implementation of [BudgetService] backed by the OpenAPI-generated
 /// [sdk.DashboardApi].
 class RemoteBudgetService implements BudgetService {
-  final sdk.DashboardApi _api =
-      sdk.DashboardApi(ApiClient.instance.dio, sdk.standardSerializers);
+  final sdk.DashboardApi _api = sdk.DashboardApi(
+    ApiClient.instance.dio,
+    sdk.standardSerializers,
+  );
 
   @override
   Future<Map<String, dynamic>> getDashboardData(String familyGroupId) async {
@@ -23,17 +25,36 @@ class RemoteBudgetService implements BudgetService {
 
   @override
   Future<Map<String, dynamic>> getBudgetSummary(
-      String familyGroupId, String? month) async {
-    final summary = (await _api.getBudgetSummary(fid: familyGroupId, month: month)).data!;
+    String familyGroupId,
+    String? month,
+  ) async {
+    final summary = (await _api.getBudgetSummary(
+      fid: familyGroupId,
+      month: month,
+    )).data!;
     return {
       'month': summary.month,
       'overallLimit': summary.overallLimit,
       'overallSpent': summary.overallSpent,
       'categoryBreakdowns': [
-        for (final b in summary.categoryBreakdowns ?? const <sdk.CategoryBudgetBreakdown>[])
+        for (final b
+            in summary.categoryBreakdowns ??
+                const <sdk.CategoryBudgetBreakdown>[])
           {
-            'categoryId': b.category?.id,
-            'categoryName': b.category?.name,
+            // Reconstruct the OpenAPI Category wire shape (matches the domain
+            // Category.fromJson keys) so budget summaries stay a self-contained
+            // map, as callers of the prior raw passthrough expected.
+            'category': b.category == null
+                ? null
+                : {
+                    'id': b.category!.id,
+                    'familyGroupId': b.category!.familyGroupId,
+                    'name': b.category!.name,
+                    'icon': b.category!.icon,
+                    'budgetLimit': b.category!.budgetLimit,
+                    'color': b.category!.color,
+                    'sortOrder': b.category!.sortOrder,
+                  },
             'budgetLimit': b.budgetLimit,
             'spent': b.spent,
             'isOverBudget': b.isOverBudget,
