@@ -45,6 +45,12 @@ __pycache__/
 *.log
 .env
 
+# Firebase / GCP service credentials (never commit real keys)
+**/google-services.json
+secrets/*
+!secrets/.gitkeep
+*-firebase-adminsdk-*.json
+
 # Maven
 budgetly_api/target/
 
