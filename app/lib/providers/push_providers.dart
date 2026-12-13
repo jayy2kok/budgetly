@@ -107,10 +107,17 @@ class PushController extends Notifier<PushState> {
     required bool respectPreference,
   }) async {
     final previousUserId = _userId;
-    // Remember the signed-in user even while registration is suppressed.
+    // Remember the signed-in user even while registration is suppressed, and
+    // before awaiting the token so sign-out can cancel this registration.
     _userId = userId;
 
-    if (respectPreference && !_pushEnabled) return;
+    if (respectPreference) {
+      // The persisted toggle loads asynchronously; wait for it so a user who
+      // turned push off earlier is not registered during the provisional
+      // default-true window after a cold start.
+      await ref.read(preferencesProvider.notifier).ensureLoaded();
+      if (!_pushEnabled) return;
+    }
     if (previousUserId == userId && _token != null && state.isRegistered) {
       return;
     }
@@ -123,6 +130,10 @@ class PushController extends Notifier<PushState> {
       return;
     }
     if (token == null || token.isEmpty) return;
+
+    // getToken() may span an OS permission prompt. If the user signed out or
+    // turned push off while it was in flight, drop the late token.
+    if (_userId != userId || !_pushEnabled) return;
 
     // Same device handed to another account: drop the previous owner first.
     if (previousUserId != null &&
@@ -152,6 +163,7 @@ class PushController extends Notifier<PushState> {
     _token = token;
     final userId = _userId;
     if (userId == null) return; // No signed-in user yet — register on sign-in.
+    await ref.read(preferencesProvider.notifier).ensureLoaded();
     if (!_pushEnabled) return; // Suppressed while the user has push off.
     await _register(token, userId);
   }

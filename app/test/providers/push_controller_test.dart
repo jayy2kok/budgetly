@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:budgetly/data/device_service.dart';
 import 'package:budgetly/providers/preferences_provider.dart';
@@ -12,6 +13,11 @@ class _FakePushMessaging implements PushMessagingService {
   _FakePushMessaging({this.token});
 
   String? token;
+
+  /// When set, [getToken] waits for this future instead of returning [token]
+  /// immediately, so a test can keep a fetch "in flight".
+  Completer<String?>? pendingToken;
+
   final StreamController<String> refresh = StreamController.broadcast();
   final StreamController<PushNotificationPayload> opened =
       StreamController.broadcast();
@@ -19,7 +25,7 @@ class _FakePushMessaging implements PushMessagingService {
       StreamController.broadcast();
 
   @override
-  Future<String?> getToken() async => token;
+  Future<String?> getToken() => pendingToken?.future ?? Future.value(token);
 
   @override
   Stream<String> get onTokenRefresh => refresh.stream;
@@ -62,6 +68,9 @@ class _FakeDeviceService implements DeviceService {
 class _FakePreferencesNotifier extends PreferencesNotifier {
   @override
   PreferencesState build() => const PreferencesState();
+
+  @override
+  Future<void> ensureLoaded() async {}
 
   void setPush(bool enabled) {
     state = state.copyWith(pushNotifications: enabled);
@@ -225,6 +234,67 @@ void main() {
       preferences.setPush(false);
 
       await controller().setPushEnabled(true);
+
+      expect(devices.registrations, isEmpty);
+    });
+  });
+
+  group('cold start and in-flight token races', () {
+    test('waits for the persisted preference before registering', () async {
+      SharedPreferences.setMockInitialValues({
+        PreferencesNotifier.pushNotificationsKey: false,
+      });
+      final coldMessaging = _FakePushMessaging(token: 'fcm-token-1');
+      final coldDevices = _FakeDeviceService();
+      final coldContainer = ProviderContainer(
+        overrides: [
+          pushMessagingServiceProvider.overrideWithValue(coldMessaging),
+          deviceServiceProvider.overrideWithValue(coldDevices),
+        ],
+      );
+      addTearDown(coldContainer.dispose);
+      addTearDown(coldMessaging.refresh.close);
+      addTearDown(coldMessaging.opened.close);
+      addTearDown(coldMessaging.foreground.close);
+
+      // Called before the async SharedPreferences read resolves: the
+      // controller must await ensureLoaded() and honour the stored push-off
+      // instead of acting on the provisional default-true state.
+      await coldContainer
+          .read(pushControllerProvider.notifier)
+          .registerForUser('user-1');
+
+      expect(coldDevices.registrations, isEmpty);
+      expect(coldContainer.read(pushControllerProvider).isRegistered, isFalse);
+    });
+
+    test('sign-out during an in-flight token fetch cancels registration',
+        () async {
+      final completer = Completer<String?>();
+      messaging.pendingToken = completer;
+
+      final registering = controller().registerForUser('user-1');
+      await Future<void>.delayed(Duration.zero);
+
+      await controller().unregisterCurrentToken();
+      completer.complete('late-token');
+      await registering;
+
+      expect(devices.registrations, isEmpty);
+      expect(container.read(pushControllerProvider).isRegistered, isFalse);
+    });
+
+    test('turning push off during an in-flight token fetch cancels it',
+        () async {
+      final completer = Completer<String?>();
+      messaging.pendingToken = completer;
+
+      final registering = controller().registerForUser('user-1');
+      await Future<void>.delayed(Duration.zero);
+
+      preferences.setPush(false);
+      completer.complete('late-token');
+      await registering;
 
       expect(devices.registrations, isEmpty);
     });
