@@ -45,6 +45,10 @@ changes. The API needed a single source of truth enforced at compile time on the
   `POST /families/join`, and `POST /messages/bulk` before it — was added beyond the original plan
   §6, and any gap between spec and code shows up as drift (the "API Contract Hygiene" item in
   [`docs/TODO.md`](../TODO.md)).
-- **Client SDK generation is still pending** — the Flutter app's `app/lib/data/remote/` services
-  are still hand-written Dio calls; regenerating the Dart client from the same spec and switching
-  the app over is an open TODO, so today the contract protects the server side only.
+- **Client SDK regeneration** — the Flutter app's `app/lib/data/remote/` services now call the
+  OpenAPI-generated Dart client (`app/api_client/budgetly_api_client`, dart-dio generated from the
+  same spec with openapi-generator 7.27.0). The contract now protects both sides: server through
+  the compile-time Spring generation, client through the generated `XxxApi`/`XxxRequest` DTOs. A
+  few adapters keep deliberate raw calls where the generated serializer cannot express the wire
+  contract (e.g. `PatternCacheService.updatePattern` sends explicit JSON `null` `fixedValues` to
+  clear stored literals) — see the learnings in `.trail/learnings/`.
