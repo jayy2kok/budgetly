@@ -231,7 +231,7 @@ Transaction _uncategorizedTransaction({
 
 Future<ProviderContainer> pumpTransactionDetail(
   WidgetTester tester,
-  RecordingTransactionService transactionServiceParam, {
+  RecordingTransactionService transactionService, {
   Transaction? transaction,
   bool seedProvider = true,
 }) async {
@@ -242,7 +242,6 @@ Future<ProviderContainer> pumpTransactionDetail(
   addTearDown(tester.view.reset);
 
   final transactions = [transaction ?? _uncategorizedTransaction()];
-  final transactionService = RecordingTransactionService(transactions);
 
   final container = ProviderContainer(
     overrides: [
@@ -385,5 +384,32 @@ void main() {
       findsOneWidget,
       reason: 'the detail row shows the newly picked category',
     );
+  });
+
+  testWidgets('fetches the transaction when only its id is known', (
+    tester,
+  ) async {
+    // A notification tap / deep link opens `/transaction/:id` with no
+    // transaction extra and no loaded feed page.
+    await pumpTransactionDetail(
+      tester,
+      RecordingTransactionService([_uncategorizedTransaction()]),
+      seedProvider: false,
+    );
+
+    expect(find.text('Transaction not found'), findsNothing);
+    expect(find.text('AMAZON PAY IN U'), findsOneWidget);
+  });
+
+  testWidgets('shows a not-found view when fetching the transaction fails', (
+    tester,
+  ) async {
+    await pumpTransactionDetail(
+      tester,
+      RecordingTransactionService(const []),
+      seedProvider: false,
+    );
+
+    expect(find.text('Transaction not found'), findsOneWidget);
   });
 }

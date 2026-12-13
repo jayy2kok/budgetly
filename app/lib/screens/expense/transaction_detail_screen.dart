@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/routes.dart';
 import '../../config/theme.dart';
 import '../../models/category.dart';
 import '../../models/transaction.dart';
@@ -18,11 +21,12 @@ import '../../utils/payer_resolver.dart';
 import '../../widgets/category_picker_sheet.dart';
 
 /// Transaction Detail — Full info, source SMS.
-class TransactionDetailScreen extends ConsumerWidget {
+class TransactionDetailScreen extends ConsumerStatefulWidget {
   final String transactionId;
 
   /// The transaction when the caller already holds it (e.g. an inbox row that
-  /// is older than the feed's first page). Falls back to [transactionProvider].
+  /// is older than the feed's first page). Falls back to [transactionProvider]
+  /// and, failing that, a direct fetch by [transactionId].
   final Transaction? transaction;
 
   const TransactionDetailScreen({
@@ -32,25 +36,26 @@ class TransactionDetailScreen extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState
+    extends ConsumerState<TransactionDetailScreen> {
+  bool _loading = false;
+  bool _notFound = false;
+  Transaction? _fetched;
+
+  @override
+  Widget build(BuildContext context) {
     final txnState = ref.watch(transactionProvider);
+    final familyState = ref.watch(familyProvider);
     final categories = ref.watch(categoryProvider).categories;
-    final txn = transaction ??
-        txnState.transactions.cast<Transaction?>().firstWhere(
-          (t) => t?.id == transactionId,
-          orElse: () => null,
-        );
+    final txn =
+        widget.transaction ?? _fromProvider(txnState) ?? _fetched;
 
     if (txn == null) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
-          ),
-        ),
-        body: const Center(child: Text('Transaction not found')),
-      );
+      return _buildPending(familyState);
     }
 
     final isIncome = txn.type == TransactionType.income;
@@ -67,7 +72,7 @@ class TransactionDetailScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    onPressed: () => context.pop(),
+                    onPressed: _goBack,
                     icon: Icon(
                       Icons.arrow_back,
                       color: context.colors.textMuted,
@@ -278,6 +283,72 @@ class TransactionDetailScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Resolves the transaction from the loaded feed, e.g. when the whole list
+  /// was fetched before the tap.
+  Transaction? _fromProvider(TransactionState state) {
+    for (final txn in state.transactions) {
+      if (txn.id == widget.transactionId) return txn;
+    }
+    return null;
+  }
+
+  /// Loading / not-found shell shown until the transaction resolves.
+  Widget _buildPending(FamilyState familyState) {
+    final familyId = familyState.currentFamily?.id;
+    // A cold-start deep link can arrive before the family loads; the
+    // familyProvider watch above rebuilds this screen once it does.
+    if (familyId != null && !_loading && !_notFound) {
+      _scheduleFetch(familyId);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _goBack,
+        ),
+      ),
+      body: _notFound
+          ? const Center(child: Text('Transaction not found'))
+          : const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  void _scheduleFetch(String familyId) {
+    _loading = true;
+    unawaited(_fetchTransaction(familyId));
+  }
+
+  Future<void> _fetchTransaction(String familyId) async {
+    try {
+      final fetched = await ref
+          .read(transactionServiceProvider)
+          .getTransaction(familyId, widget.transactionId);
+      if (!mounted) return;
+      setState(() {
+        _fetched = fetched;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('Failed to load transaction ${widget.transactionId}: $e');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _notFound = true;
+      });
+    }
+  }
+
+  /// Back works for both pushed screens and `router.go()` deep links (which
+  /// have no stack to pop).
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.dashboard);
+    }
   }
 
   String _resolvePayerName(String userId, WidgetRef ref) {

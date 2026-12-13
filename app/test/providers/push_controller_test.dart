@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:budgetly/data/device_service.dart';
+import 'package:budgetly/providers/preferences_provider.dart';
 import 'package:budgetly/providers/push_providers.dart';
 import 'package:budgetly/services/push/push_messaging_service.dart';
 
@@ -28,6 +29,9 @@ class _FakePushMessaging implements PushMessagingService {
 
   @override
   Stream<PushNotificationPayload> get onForegroundMessage => foreground.stream;
+
+  @override
+  Future<PushNotificationPayload?> getInitialMessage() async => null;
 }
 
 class _FakeDeviceService implements DeviceService {
@@ -53,9 +57,21 @@ class _FakeDeviceService implements DeviceService {
   }
 }
 
+/// In-memory preferences so tests control the Push Notifications toggle
+/// without SharedPreferences.
+class _FakePreferencesNotifier extends PreferencesNotifier {
+  @override
+  PreferencesState build() => const PreferencesState();
+
+  void setPush(bool enabled) {
+    state = state.copyWith(pushNotifications: enabled);
+  }
+}
+
 void main() {
   late _FakePushMessaging messaging;
   late _FakeDeviceService devices;
+  late _FakePreferencesNotifier preferences;
   late ProviderContainer container;
 
   PushController controller() =>
@@ -64,16 +80,21 @@ void main() {
   setUp(() {
     messaging = _FakePushMessaging(token: 'fcm-token-1');
     devices = _FakeDeviceService();
+    preferences = _FakePreferencesNotifier();
     container = ProviderContainer(
       overrides: [
         pushMessagingServiceProvider.overrideWithValue(messaging),
         deviceServiceProvider.overrideWithValue(devices),
+        preferencesProvider.overrideWith(() => preferences),
       ],
     );
     addTearDown(container.dispose);
     addTearDown(messaging.refresh.close);
     addTearDown(messaging.opened.close);
     addTearDown(messaging.foreground.close);
+    // Initialise the preferences notifier so tests can toggle it before the
+    // controller first reads it.
+    container.read(preferencesProvider);
   });
 
   test('registers the token for the signed-in user', () async {
@@ -153,5 +174,59 @@ void main() {
     await controller().registerForUser('user-1');
 
     expect(container.read(pushControllerProvider).isRegistered, isFalse);
+  });
+
+  group('Push Notifications preference', () {
+    test('suppresses registration while disabled', () async {
+      preferences.setPush(false);
+
+      await controller().registerForUser('user-1');
+
+      expect(devices.registrations, isEmpty);
+      expect(container.read(pushControllerProvider).isRegistered, isFalse);
+    });
+
+    test('turning push on registers the remembered user', () async {
+      preferences.setPush(false);
+      await controller().registerForUser('user-1');
+      expect(devices.registrations, isEmpty);
+
+      preferences.setPush(true);
+      await controller().setPushEnabled(true);
+
+      expect(devices.registrations.single.token, 'fcm-token-1');
+      expect(
+        container.read(pushControllerProvider).registeredUserId,
+        'user-1',
+      );
+    });
+
+    test('turning push off unregisters the current token', () async {
+      await controller().registerForUser('user-1');
+
+      await controller().setPushEnabled(false);
+
+      expect(devices.unregistered, ['fcm-token-1']);
+      expect(container.read(pushControllerProvider).isRegistered, isFalse);
+    });
+
+    test('ignores token rotation while disabled', () async {
+      preferences.setPush(false);
+      await controller().registerForUser('user-1');
+
+      messaging.refresh.add('fcm-token-2');
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(devices.registrations, isEmpty);
+    });
+
+    test('enabling push with no signed-in user is a no-op', () async {
+      preferences.setPush(false);
+
+      await controller().setPushEnabled(true);
+
+      expect(devices.registrations, isEmpty);
+    });
   });
 }

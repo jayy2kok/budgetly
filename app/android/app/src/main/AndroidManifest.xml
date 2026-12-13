@@ -3,6 +3,9 @@
          manifests only contribute this to those build types). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Push notifications (Android 13+ requires the runtime permission). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- SMS permissions — required for reading bank/financial SMS messages -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />

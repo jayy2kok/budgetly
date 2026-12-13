@@ -5,6 +5,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Only apply the Google Services plugin when a Firebase config exists. CI and
+// local builds without google-services.json (no Firebase project configured)
+// must still compile and run.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.budgetly.app"
     compileSdk = flutter.compileSdkVersion
