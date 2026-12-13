@@ -2,9 +2,11 @@ package com.budgetly.api.e2e;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -12,8 +14,18 @@ import static org.hamcrest.Matchers.nullValue;
 import com.budgetly.api.document.FamilyGroupDocument;
 import com.budgetly.api.document.FamilyMemberDocument;
 import com.budgetly.api.document.UserDocument;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /** E2E tests for Family Group API: /api/v1/families/*. */
@@ -407,6 +419,127 @@ class FamilyGroupE2ETest extends BaseE2ETest {
         .then()
         .statusCode(200)
         .body("$.size()", greaterThanOrEqualTo(8));
+  }
+
+  // ── Concurrency: first-login auto-create is race-free ──────
+
+  @Test
+  void getMyFamily_concurrentFirstLogins_createSingleFamily() throws Exception {
+    UserDocument user = seedUser("g-fam-race", "Race User", "race@fam.com");
+    int callers = 8;
+    ExecutorService executor = Executors.newFixedThreadPool(callers);
+    try {
+      CountDownLatch startGate = new CountDownLatch(1);
+      List<Future<String>> results = new ArrayList<>();
+      for (int i = 0; i < callers; i++) {
+        results.add(
+            executor.submit(
+                () -> {
+                  startGate.await();
+                  return givenAuth(user.getId())
+                      .get("/families/my")
+                      .then()
+                      .statusCode(200)
+                      .extract()
+                      .path("id");
+                }));
+      }
+      startGate.countDown();
+
+      Set<String> familyIds = new HashSet<>();
+      for (Future<String> result : results) {
+        familyIds.add(result.get(20, TimeUnit.SECONDS));
+      }
+      assertThat("all concurrent callers share one family", familyIds, hasSize(1));
+    } finally {
+      executor.shutdownNow();
+    }
+
+    assertThat(
+        "exactly one ACTIVE membership for the user",
+        familyMemberRepository.findByUserId(user.getId()).stream()
+            .filter(m -> "ACTIVE".equals(m.getStatus()))
+            .collect(Collectors.toList()),
+        hasSize(1));
+    assertThat(
+        "exactly one family created for the user",
+        familyGroupRepository.findAll().stream()
+            .filter(f -> user.getId().equals(f.getCreatedByUserId()))
+            .count(),
+        equalTo(1L));
+  }
+
+  // ── Duplicate ACTIVE memberships never outlive a join ──────
+
+  @Test
+  void joinFamilyByCode_withDuplicateActiveMemberships_detachesAllOfThem() {
+    UserDocument user = seedUser("g-fam-dupe", "Duplicate User", "dupe@fam.com");
+    FamilyGroupDocument legacyA = seedFamily(user.getId(), "Legacy A");
+    final FamilyGroupDocument legacyB = seedFamily(user.getId(), "Legacy B");
+
+    UserDocument admin = seedUser("g-fam-dupe-admin", "Target Admin", "target@fam.com");
+    FamilyGroupDocument target = seedFamily(admin.getId(), "Target Family");
+    String inviteCode =
+        givenAuth(admin.getId())
+            .body(Map.of("email", "dupe@fam.com"))
+            .post("/families/" + target.getId() + "/invite")
+            .then()
+            .statusCode(200)
+            .extract()
+            .path("inviteCode");
+
+    givenAuth(user.getId())
+        .body(Map.of("inviteCode", inviteCode))
+        .post("/families/join")
+        .then()
+        .statusCode(200);
+
+    // Both legacy personal families must be detached (and purged), so the
+    // only membership left is the joined one.
+    List<FamilyMemberDocument> memberships = familyMemberRepository.findByUserId(user.getId());
+    assertThat(
+        "only the joined membership remains",
+        memberships.stream()
+            .map(FamilyMemberDocument::getFamilyGroupId)
+            .collect(Collectors.toList()),
+        contains(target.getId()));
+    assertThat(
+        "emptied legacy family A is purged",
+        familyGroupRepository.findById(legacyA.getId()).isEmpty(),
+        is(true));
+    assertThat(
+        "emptied legacy family B is purged",
+        familyGroupRepository.findById(legacyB.getId()).isEmpty(),
+        is(true));
+
+    givenAuth(user.getId())
+        .get("/families/my")
+        .then()
+        .statusCode(200)
+        .body("id", equalTo(target.getId()));
+  }
+
+  @Test
+  void getMyFamily_withDuplicateActiveMemberships_returnsMostRecent() {
+    UserDocument user = seedUser("g-fam-dupe-read", "Duplicate Reader", "dupemine@fam.com");
+    FamilyGroupDocument older = seedFamily(user.getId(), "Older Family");
+    FamilyGroupDocument newer = seedFamily(user.getId(), "Newer Family");
+
+    // seedFamily stamps both memberships at roughly the same instant; make
+    // the join order explicit so "most recent" is unambiguous.
+    for (FamilyMemberDocument membership : familyMemberRepository.findByUserId(user.getId())) {
+      membership.setJoinedAt(
+          membership.getFamilyGroupId().equals(older.getId())
+              ? Instant.now().minusSeconds(120)
+              : Instant.now().minusSeconds(60));
+      familyMemberRepository.save(membership);
+    }
+
+    givenAuth(user.getId())
+        .get("/families/my")
+        .then()
+        .statusCode(200)
+        .body("id", equalTo(newer.getId()));
   }
 
   // ── Picking a category persists on the transaction ──────────
