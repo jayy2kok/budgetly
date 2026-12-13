@@ -92,7 +92,7 @@ device — for example a self-hosted Linux runner with
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.41.2"
+          flutter-version: "3.47.7"
           channel: stable
       - run: flutter pub get
       - uses: reactivecircus/android-emulator-runner@v2
