@@ -20,6 +20,10 @@ dependencies:
   # HTTP Client
   dio: ^5.7.0
 
+  # OpenAPI-generated client for the Budgetly backend (dart-dio).
+  budgetly_api_client:
+    path: api_client/budgetly_api_client
+
   # Auth
   google_sign_in: ^7.2.0
 
