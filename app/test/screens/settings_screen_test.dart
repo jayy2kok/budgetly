@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:budgetly/config/budgetly_colors.dart';
+import 'package:budgetly/data/device_service.dart';
 import 'package:budgetly/data/mock/sample_data.dart';
 import 'package:budgetly/models/family_member.dart';
 import 'package:budgetly/models/user.dart';
@@ -12,8 +13,10 @@ import 'package:budgetly/providers/auth_provider.dart';
 import 'package:budgetly/providers/backend_base_url_provider.dart';
 import 'package:budgetly/providers/family_provider.dart';
 import 'package:budgetly/providers/preferences_provider.dart';
+import 'package:budgetly/providers/push_providers.dart';
 import 'package:budgetly/providers/sms_provider.dart';
 import 'package:budgetly/screens/settings/settings_screen.dart';
+import 'package:budgetly/services/push/push_messaging_service.dart';
 
 // ── Fakes ─────────────────────────────────────────────────────────
 
@@ -65,6 +68,47 @@ class _FakeBackendBaseUrlNotifier extends BackendBaseUrlNotifier {
       );
 }
 
+class _FakePushMessaging implements PushMessagingService {
+  _FakePushMessaging({this.token});
+
+  final String? token;
+
+  @override
+  Future<String?> getToken() async => token;
+
+  @override
+  Stream<String> get onTokenRefresh => const Stream.empty();
+
+  @override
+  Stream<PushNotificationPayload> get onMessageOpened => const Stream.empty();
+
+  @override
+  Stream<PushNotificationPayload> get onForegroundMessage =>
+      const Stream.empty();
+
+  @override
+  Future<PushNotificationPayload?> getInitialMessage() async => null;
+}
+
+class _RecordingDeviceService implements DeviceService {
+  final List<String> registrations = [];
+  final List<String> unregistered = [];
+
+  @override
+  Future<void> registerDevice({
+    required String token,
+    required String platform,
+    String? deviceId,
+  }) async {
+    registrations.add(token);
+  }
+
+  @override
+  Future<void> unregisterDevice(String token) async {
+    unregistered.add(token);
+  }
+}
+
 // ── Test rig ──────────────────────────────────────────────────────
 
 late ProviderContainer container;
@@ -72,6 +116,8 @@ late ProviderContainer container;
 Future<void> pumpApp(
   WidgetTester tester, {
   List<FamilyMember>? members,
+  PushMessagingService? pushMessaging,
+  DeviceService? deviceService,
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
 
@@ -107,6 +153,10 @@ Future<void> pumpApp(
       backendBaseUrlProvider.overrideWith(
         () => _FakeBackendBaseUrlNotifier(),
       ),
+      if (pushMessaging != null)
+        pushMessagingServiceProvider.overrideWithValue(pushMessaging),
+      if (deviceService != null)
+        deviceServiceProvider.overrideWithValue(deviceService),
     ],
   );
   addTearDown(container.dispose);
@@ -280,6 +330,55 @@ void main() {
       await pumpApp(tester);
 
       expect(find.text('3 members'), findsOneWidget);
+    });
+  });
+
+  group('Push Notifications toggle manages device registration', () {
+    testWidgets('turning it off unregisters the current token', (tester) async {
+      final messaging = _FakePushMessaging(token: 'fcm-token');
+      final devices = _RecordingDeviceService();
+      await pumpApp(
+        tester,
+        pushMessaging: messaging,
+        deviceService: devices,
+      );
+
+      await container
+          .read(pushControllerProvider.notifier)
+          .registerForUser(SampleData.user1.id);
+      expect(devices.registrations, ['fcm-token']);
+
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+
+      expect(container.read(preferencesProvider).pushNotifications, isFalse);
+      expect(devices.unregistered, ['fcm-token']);
+      expect(switches(tester)[1].value, isFalse);
+    });
+
+    testWidgets('turning it on registers the current user', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        PreferencesNotifier.pushNotificationsKey: false,
+      });
+      final messaging = _FakePushMessaging(token: 'fcm-token');
+      final devices = _RecordingDeviceService();
+      await pumpApp(
+        tester,
+        pushMessaging: messaging,
+        deviceService: devices,
+      );
+
+      expect(switches(tester)[1].value, isFalse);
+
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+
+      expect(container.read(preferencesProvider).pushNotifications, isTrue);
+      expect(devices.registrations, ['fcm-token']);
+      expect(
+        container.read(pushControllerProvider).registeredUserId,
+        SampleData.user1.id,
+      );
     });
   });
 }

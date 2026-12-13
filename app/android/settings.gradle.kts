@@ -21,6 +21,9 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "8.11.1" apply false
     id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+    // Firebase (FCM) config processor. Applied per-module only when a
+    // google-services.json is present (see app/build.gradle.kts).
+    id("com.google.gms.google-services") version "4.6.0" apply false
 }
 
 include(":app")

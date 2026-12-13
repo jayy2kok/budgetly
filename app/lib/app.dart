@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'config/theme.dart';
 import 'config/routes.dart';
+import 'providers/auth_provider.dart';
+import 'providers/preferences_provider.dart';
 import 'providers/push_providers.dart';
 import 'providers/theme_provider.dart';
 import 'services/push/push_messaging_service.dart';
@@ -66,10 +68,15 @@ class _BudgetlyAppState extends ConsumerState<BudgetlyApp> {
 
     _pushTapHandler = PushTapHandler(
       taps: messaging.onMessageOpened,
-      onNavigate: (location) => (_router ?? appRouter).go(location),
+      onNavigate: _navigateToPushLocation,
     );
 
+    // A tap that launched the app from a terminated state arrives only here.
+    unawaited(_handleInitialPushMessage(messaging));
+
     _pushForegroundSub = messaging.onForegroundMessage.listen((payload) {
+      // Respect the Settings toggle: no in-app alert when push is disabled.
+      if (!ref.read(preferencesProvider).pushNotifications) return;
       final text = payload.body?.isNotEmpty == true
           ? payload.body!
           : payload.title?.isNotEmpty == true
@@ -77,6 +84,27 @@ class _BudgetlyAppState extends ConsumerState<BudgetlyApp> {
               : 'New expense alert';
       _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
     });
+  }
+
+  /// Navigates to a tapped notification, or holds the route until sign-in.
+  void _navigateToPushLocation(String location) {
+    if (ref.read(authProvider).isAuthenticated) {
+      (_router ?? appRouter).go(location);
+    } else {
+      // Cold start lands on /login; LoginScreen consumes this after auth.
+      ref.read(pendingPushRouteProvider.notifier).set(location);
+    }
+  }
+
+  Future<void> _handleInitialPushMessage(PushMessagingService messaging) async {
+    try {
+      final payload = await messaging.getInitialMessage();
+      if (payload == null) return;
+      final location = pushTapLocation(payload);
+      if (location != null) _navigateToPushLocation(location);
+    } catch (e) {
+      debugPrint('Initial push message unavailable: $e');
+    }
   }
 
   void _subscribeToDeepLinks() {

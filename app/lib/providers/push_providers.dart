@@ -6,15 +6,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/device_service.dart';
 import '../data/mock/noop_device_service.dart';
 import '../data/remote/remote_device_service.dart';
+import '../services/push/fcm_push_messaging_service.dart';
 import '../services/push/push_messaging_service.dart';
+import 'preferences_provider.dart';
 import 'service_providers.dart';
 
-/// Push transport. Swap the no-op for a real adapter (e.g. Firebase
-/// Messaging) once a project configuration exists — the controller and UI
-/// below stay untouched.
+/// Push transport backed by Firebase Cloud Messaging.
 final pushMessagingServiceProvider = Provider<PushMessagingService>((ref) {
-  return const NoopPushMessagingService();
+  return FcmPushMessagingService();
 });
+
+/// A notification-tap route held back until the user is signed in.
+///
+/// On a cold start from a terminated state the app lands on `/login`; the tap
+/// target is stored here and consumed once auth becomes authenticated.
+class PendingPushRoute extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? route) => state = route;
+
+  /// Returns the pending route and clears it.
+  String? take() {
+    final route = state;
+    state = null;
+    return route;
+  }
+}
+
+final pendingPushRouteProvider =
+    NotifierProvider<PendingPushRoute, String?>(PendingPushRoute.new);
 
 /// Device-token registration API.
 final deviceServiceProvider = Provider<DeviceService>((ref) {
@@ -45,6 +66,7 @@ class PushController extends Notifier<PushState> {
 
   PushMessagingService get _messaging => ref.read(pushMessagingServiceProvider);
   DeviceService get _devices => ref.read(deviceServiceProvider);
+  bool get _pushEnabled => ref.read(preferencesProvider).pushNotifications;
 
   @override
   PushState build() {
@@ -56,12 +78,42 @@ class PushController extends Notifier<PushState> {
     return const PushState();
   }
 
-  /// Obtains the token and registers it for [userId].
+  /// Obtains the token and registers it for [userId], unless the user has
+  /// turned Push Notifications off (the signed-in user is still remembered so
+  /// a later toggle-on can register immediately).
   ///
   /// Safe to call after every sign-in: a repeat call for the same user and
   /// token is a no-op.
-  Future<void> registerForUser(String userId) async {
-    if (_userId == userId && _token != null) return;
+  Future<void> registerForUser(String userId) =>
+      _registerUser(userId, respectPreference: true);
+
+  /// Applies the Settings "Push Notifications" toggle while signed in.
+  ///
+  /// Turning it off removes the current device token; turning it on registers
+  /// the token for [userId] (or the last signed-in user) immediately, even if
+  /// the persisted preference has not been written yet.
+  Future<void> setPushEnabled(bool enabled, {String? userId}) async {
+    if (!enabled) {
+      await unregisterCurrentToken();
+      return;
+    }
+    final id = userId ?? _userId;
+    if (id == null) return;
+    await _registerUser(id, respectPreference: false);
+  }
+
+  Future<void> _registerUser(
+    String userId, {
+    required bool respectPreference,
+  }) async {
+    final previousUserId = _userId;
+    // Remember the signed-in user even while registration is suppressed.
+    _userId = userId;
+
+    if (respectPreference && !_pushEnabled) return;
+    if (previousUserId == userId && _token != null && state.isRegistered) {
+      return;
+    }
 
     String? token;
     try {
@@ -73,12 +125,13 @@ class PushController extends Notifier<PushState> {
     if (token == null || token.isEmpty) return;
 
     // Same device handed to another account: drop the previous owner first.
-    if (_userId != null && _userId != userId && _token != null) {
+    if (previousUserId != null &&
+        previousUserId != userId &&
+        _token != null) {
       await _safeUnregister(_token!);
     }
 
     _token = token;
-    _userId = userId;
     await _register(token, userId);
   }
 
@@ -99,6 +152,7 @@ class PushController extends Notifier<PushState> {
     _token = token;
     final userId = _userId;
     if (userId == null) return; // No signed-in user yet — register on sign-in.
+    if (!_pushEnabled) return; // Suppressed while the user has push off.
     await _register(token, userId);
   }
 

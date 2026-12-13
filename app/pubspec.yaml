@@ -54,6 +54,8 @@ dependencies:
 
   # QR scanning
   mobile_scanner: ^5.2.3
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

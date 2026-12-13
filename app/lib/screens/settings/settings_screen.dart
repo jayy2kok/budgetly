@@ -10,6 +10,7 @@ import '../../providers/theme_provider.dart';
 import '../../providers/sms_provider.dart';
 import '../../providers/family_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../providers/push_providers.dart';
 import '../../providers/backend_base_url_provider.dart';
 import '../../models/family_member.dart';
 
@@ -379,9 +380,16 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.notifications_outlined,
                 label: 'Push Notifications',
                 value: prefs.pushNotifications,
-                onChanged: (v) => ref
-                    .read(preferencesProvider.notifier)
-                    .setPushNotifications(v),
+                onChanged: (v) async {
+                  // Persist the preference first, then register/unregister the
+                  // device token so the backend stops (or resumes) delivery.
+                  await ref
+                      .read(preferencesProvider.notifier)
+                      .setPushNotifications(v);
+                  await ref
+                      .read(pushControllerProvider.notifier)
+                      .setPushEnabled(v, userId: user?.id);
+                },
               ),
               _SettingsToggle(
                 icon: Icons.warning_amber_outlined,
