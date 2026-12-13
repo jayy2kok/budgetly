@@ -1,35 +1,54 @@
-import 'package:dio/dio.dart';
+import 'package:budgetly_api_client/budgetly_api_client.dart' as sdk;
 import '../budget_service.dart';
 import 'api_client.dart';
 
-/// Real API implementation of [BudgetService].
+/// Real API implementation of [BudgetService] backed by the OpenAPI-generated
+/// [sdk.DashboardApi].
 class RemoteBudgetService implements BudgetService {
-  final Dio _dio = ApiClient.instance.dio;
+  final sdk.DashboardApi _api =
+      sdk.DashboardApi(ApiClient.instance.dio, sdk.standardSerializers);
 
   @override
   Future<Map<String, dynamic>> getDashboardData(String familyGroupId) async {
-    final response = await _dio.get('/families/$familyGroupId/dashboard');
-    return response.data as Map<String, dynamic>;
+    final dashboard = (await _api.getDashboard(fid: familyGroupId)).data!;
+    return {
+      'monthlyBudgetLimit': dashboard.monthlyBudgetLimit,
+      'totalSpent': dashboard.totalSpent,
+      'leftToSpend': dashboard.leftToSpend,
+      'dailyAverage': dashboard.dailyAverage,
+      'projectedSpend': dashboard.projectedSpend,
+      'estimatedSavings': dashboard.estimatedSavings,
+    };
   }
 
   @override
   Future<Map<String, dynamic>> getBudgetSummary(
       String familyGroupId, String? month) async {
-    final params = <String, dynamic>{};
-    if (month != null) params['month'] = month;
-
-    final response = await _dio.get(
-      '/families/$familyGroupId/budget/summary',
-      queryParameters: params,
-    );
-    return response.data as Map<String, dynamic>;
+    final summary = (await _api.getBudgetSummary(fid: familyGroupId, month: month)).data!;
+    return {
+      'month': summary.month,
+      'overallLimit': summary.overallLimit,
+      'overallSpent': summary.overallSpent,
+      'categoryBreakdowns': [
+        for (final b in summary.categoryBreakdowns ?? const <sdk.CategoryBudgetBreakdown>[])
+          {
+            'categoryId': b.category?.id,
+            'categoryName': b.category?.name,
+            'budgetLimit': b.budgetLimit,
+            'spent': b.spent,
+            'isOverBudget': b.isOverBudget,
+          },
+      ],
+    };
   }
 
   @override
   Future<void> updateBudgetLimit(String familyGroupId, double limit) async {
-    await _dio.put(
-      '/families/$familyGroupId/budget',
-      data: {'monthlyBudgetLimit': limit},
+    await _api.updateBudget(
+      fid: familyGroupId,
+      updateBudgetRequest: sdk.UpdateBudgetRequest(
+        (b) => b.monthlyBudgetLimit = limit,
+      ),
     );
   }
 }

@@ -1,11 +1,13 @@
-import 'package:dio/dio.dart';
+import 'package:budgetly_api_client/budgetly_api_client.dart' as sdk;
 
 import '../device_service.dart';
 import 'api_client.dart';
 
-/// Real API implementation of [DeviceService].
+/// Real API implementation of [DeviceService] backed by the OpenAPI-generated
+/// [sdk.DevicesApi].
 class RemoteDeviceService implements DeviceService {
-  final Dio _dio = ApiClient.instance.dio;
+  final sdk.DevicesApi _api =
+      sdk.DevicesApi(ApiClient.instance.dio, sdk.standardSerializers);
 
   @override
   Future<void> registerDevice({
@@ -13,15 +15,19 @@ class RemoteDeviceService implements DeviceService {
     required String platform,
     String? deviceId,
   }) async {
-    await _dio.post('/devices', data: {
-      'token': token,
-      'platform': platform,
-      'deviceId': ?deviceId,
-    });
+    await _api.registerDevice(
+      registerDeviceRequest: sdk.RegisterDeviceRequest(
+        (b) {
+          b.token = token;
+          b.platform = sdk.DevicePlatform.valueOf(platform.toUpperCase());
+          if (deviceId != null) b.deviceId = deviceId;
+        },
+      ),
+    );
   }
 
   @override
   Future<void> unregisterDevice(String token) async {
-    await _dio.delete('/devices/${Uri.encodeComponent(token)}');
+    await _api.unregisterDevice(token: token);
   }
 }
