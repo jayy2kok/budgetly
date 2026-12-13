@@ -123,7 +123,11 @@ class TransactionNotifier extends Notifier<TransactionState> {
     }
   }
 
-  Future<void> updateTransaction(String id, Map<String, dynamic> data) async {
+  /// Updates [id] and returns the updated transaction, or null on failure.
+  Future<Transaction?> updateTransaction(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final updated = await _service.updateTransaction(_familyId(), id, data);
       state = state.copyWith(
@@ -131,8 +135,10 @@ class TransactionNotifier extends Notifier<TransactionState> {
             .map((t) => t.id == id ? updated : t)
             .toList(),
       );
+      return updated;
     } catch (e) {
       state = state.copyWith(error: e.toString());
+      return null;
     }
   }
 }

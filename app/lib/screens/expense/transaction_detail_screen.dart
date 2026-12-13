@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/routes.dart';
 import '../../config/theme.dart';
 import '../../models/category.dart';
 import '../../models/transaction.dart';
@@ -18,11 +21,12 @@ import '../../utils/payer_resolver.dart';
 import '../../widgets/category_picker_sheet.dart';
 
 /// Transaction Detail — Full info, source SMS.
-class TransactionDetailScreen extends ConsumerWidget {
+class TransactionDetailScreen extends ConsumerStatefulWidget {
   final String transactionId;
 
   /// The transaction when the caller already holds it (e.g. an inbox row that
-  /// is older than the feed's first page). Falls back to [transactionProvider].
+  /// is older than the feed's first page). Falls back to [transactionProvider]
+  /// and, failing that, a direct fetch by [transactionId].
   final Transaction? transaction;
 
   const TransactionDetailScreen({
@@ -32,25 +36,50 @@ class TransactionDetailScreen extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState
+    extends ConsumerState<TransactionDetailScreen> {
+  bool _loading = false;
+  bool _notFound = false;
+  Transaction? _fetched;
+  ProviderSubscription<FamilyState>? _familySubscription;
+  ProviderSubscription<TransactionState>? _transactionSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // A cold-start deep link can arrive before the family (or the feed) loads.
+    // Kick the fetch from listeners/post-frame instead of mutating state from
+    // build().
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartFetch());
+    _familySubscription = ref.listenManual(familyProvider, (_, _) {
+      _maybeStartFetch();
+    });
+    _transactionSubscription = ref.listenManual(transactionProvider, (_, _) {
+      _maybeStartFetch();
+    });
+  }
+
+  @override
+  void dispose() {
+    _familySubscription?.close();
+    _transactionSubscription?.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final txnState = ref.watch(transactionProvider);
+    final familyState = ref.watch(familyProvider);
     final categories = ref.watch(categoryProvider).categories;
-    final txn = transaction ??
-        txnState.transactions.cast<Transaction?>().firstWhere(
-          (t) => t?.id == transactionId,
-          orElse: () => null,
-        );
+    final txn =
+        widget.transaction ?? _fromProvider(txnState) ?? _fetched;
 
     if (txn == null) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
-          ),
-        ),
-        body: const Center(child: Text('Transaction not found')),
-      );
+      return _buildPending(familyState);
     }
 
     final isIncome = txn.type == TransactionType.income;
@@ -67,7 +96,7 @@ class TransactionDetailScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    onPressed: () => context.pop(),
+                    onPressed: _goBack,
                     icon: Icon(
                       Icons.arrow_back,
                       color: context.colors.textMuted,
@@ -280,6 +309,125 @@ class TransactionDetailScreen extends ConsumerWidget {
     );
   }
 
+  /// Resolves the transaction from the loaded feed, e.g. when the whole list
+  /// was fetched before the tap.
+  Transaction? _fromProvider(TransactionState state) {
+    for (final txn in state.transactions) {
+      if (txn.id == widget.transactionId) return txn;
+    }
+    return null;
+  }
+
+  /// Loading / not-found shell shown until the transaction resolves.
+  Widget _buildPending(FamilyState familyState) {
+    final familyFailed =
+        familyState.currentFamily == null &&
+        !familyState.isLoading &&
+        familyState.error != null;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _goBack,
+        ),
+      ),
+      body: _notFound
+          ? const Center(child: Text('Transaction not found'))
+          : familyFailed
+          ? _buildFamilyError(familyState.error!)
+          : const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  /// Explicit failure state for a cold-start tap that cannot resolve the
+  /// family, so the screen does not spin forever with no escape.
+  Widget _buildFamilyError(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Could not load your family.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () =>
+                  ref.read(familyProvider.notifier).loadMyFamily(),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Starts the by-id fetch and category load once their inputs are available.
+  ///
+  /// Called from the post-frame callback and provider listeners, never from
+  /// [build].
+  void _maybeStartFetch() {
+    if (!mounted) return;
+    final familyId = ref.read(familyProvider).currentFamily?.id;
+    if (familyId == null) return;
+
+    _loadCategoriesIfNeeded(familyId);
+
+    if (_loading || _notFound) return;
+    if (widget.transaction != null || _fetched != null) return;
+    if (_fromProvider(ref.read(transactionProvider)) != null) return;
+    _scheduleFetch(familyId);
+  }
+
+  /// Loads the family's categories when a deep link lands before the dashboard
+  /// (which normally triggers this) has run.
+  void _loadCategoriesIfNeeded(String familyId) {
+    final categoryState = ref.read(categoryProvider);
+    if (categoryState.categories.isEmpty && !categoryState.isLoading) {
+      ref.read(categoryProvider.notifier).loadCategories(familyId);
+    }
+  }
+
+  void _scheduleFetch(String familyId) {
+    _loading = true;
+    unawaited(_fetchTransaction(familyId));
+  }
+
+  Future<void> _fetchTransaction(String familyId) async {
+    try {
+      final fetched = await ref
+          .read(transactionServiceProvider)
+          .getTransaction(familyId, widget.transactionId);
+      if (!mounted) return;
+      setState(() {
+        _fetched = fetched;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('Failed to load transaction ${widget.transactionId}: $e');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _notFound = true;
+      });
+    }
+  }
+
+  /// Back works for both pushed screens and `router.go()` deep links (which
+  /// have no stack to pop).
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.dashboard);
+    }
+  }
+
   String _resolvePayerName(String userId, WidgetRef ref) {
     final members = ref.watch(familyProvider).members;
     final currentUserId = ref.watch(authProvider).user?.id;
@@ -316,9 +464,14 @@ class TransactionDetailScreen extends ConsumerWidget {
     Transaction txn,
     Category? category,
   ) async {
-    await ref.read(transactionProvider.notifier).updateTransaction(txn.id, {
-      'categoryId': category?.id ?? '',
-    });
+    final updated = await ref
+        .read(transactionProvider.notifier)
+        .updateTransaction(txn.id, {'categoryId': category?.id ?? ''});
+    // A transaction opened by id alone lives in [_fetched]; the provider update
+    // only touches its own list, so keep the fetched copy in sync too.
+    if (updated != null && widget.transaction == null && mounted) {
+      setState(() => _fetched = updated);
+    }
     if (txn.matchedPatternId != null) {
       try {
         await ref

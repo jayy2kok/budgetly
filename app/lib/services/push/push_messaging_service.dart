@@ -27,10 +27,9 @@ class PushNotificationPayload {
 
 /// Provider-agnostic push transport.
 ///
-/// The app ships with [NoopPushMessagingService] because no Firebase project
-/// (google-services.json) is configured for local builds. A real adapter
-/// (e.g. a `firebase_messaging` implementation) only has to emit tokens and
-/// payloads through this interface — nothing else in the app changes.
+/// Production uses the `firebase_messaging` adapter
+/// (`FcmPushMessagingService`); [NoopPushMessagingService] keeps the contract
+/// available for tests and for builds where push is not configured.
 abstract class PushMessagingService {
   /// Current provider registration token, or null when push is unavailable.
   Future<String?> getToken();
@@ -43,6 +42,10 @@ abstract class PushMessagingService {
 
   /// Messages delivered while the app is in the foreground.
   Stream<PushNotificationPayload> get onForegroundMessage;
+
+  /// The notification whose tap launched the app from a terminated state, or
+  /// null when the app was opened any other way.
+  Future<PushNotificationPayload?> getInitialMessage();
 }
 
 /// Default implementation: push disabled, every stream empty.
@@ -61,6 +64,9 @@ class NoopPushMessagingService implements PushMessagingService {
   @override
   Stream<PushNotificationPayload> get onForegroundMessage =>
       const Stream.empty();
+
+  @override
+  Future<PushNotificationPayload?> getInitialMessage() async => null;
 }
 
 /// GoRouter location for a tapped notification, or null when the tap has no

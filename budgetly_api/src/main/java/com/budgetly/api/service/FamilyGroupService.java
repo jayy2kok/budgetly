@@ -24,8 +24,11 @@ import com.budgetly.api.repository.TransactionRepository;
 import com.budgetly.api.repository.UserRepository;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +50,20 @@ public class FamilyGroupService {
   private final TransactionRepository transactionRepository;
   private final CategoryRepository categoryRepository;
   private final MessageRepository messageRepository;
+
+  /**
+   * Per-user monitors that serialise first-login auto-creation and joins, so two concurrent {@code
+   * GET /families/my} calls for a fresh user can never both create a personal family.
+   *
+   * <p>Entries are intentionally never evicted: removing a monitor while another thread is waiting
+   * on it would let two threads hold different monitors for the same user.
+   */
+  private final ConcurrentHashMap<String, Object> userLocks = new ConcurrentHashMap<>();
+
+  /** Returns the monitor that serialises family-membership changes for one user. */
+  private Object lockFor(String userId) {
+    return userLocks.computeIfAbsent(userId, id -> new Object());
+  }
 
   /** Creates a family with the caller as its ADMIN member and seeds the default category set. */
   public FamilyGroup createFamily(String userId, CreateFamilyRequest request) {
@@ -85,32 +102,45 @@ public class FamilyGroupService {
   /**
    * Returns the user's current family, or auto-creates one on first login. A user can only belong
    * to ONE family at a time.
+   *
+   * <p>Concurrent first-login calls for the same user are serialised by a per-user monitor, so
+   * exactly one personal family is ever auto-created. If legacy data already contains several
+   * ACTIVE memberships, the most recently joined one wins.
    */
   public FamilyGroup getMyFamily(String userId) {
-    List<FamilyMemberDocument> memberships = familyMemberRepository.findByUserId(userId);
-    java.util.Optional<FamilyMemberDocument> activeMembership =
-        memberships.stream().filter(m -> "ACTIVE".equals(m.getStatus())).findFirst();
+    synchronized (lockFor(userId)) {
+      List<FamilyMemberDocument> memberships = familyMemberRepository.findByUserId(userId);
+      Optional<FamilyMemberDocument> activeMembership =
+          memberships.stream()
+              .filter(m -> "ACTIVE".equals(m.getStatus()))
+              .max(
+                  Comparator.comparing(
+                          FamilyMemberDocument::getJoinedAt,
+                          Comparator.nullsFirst(Comparator.naturalOrder()))
+                      .thenComparing(
+                          FamilyMemberDocument::getId,
+                          Comparator.nullsFirst(Comparator.naturalOrder())));
 
-    if (activeMembership.isPresent()) {
-      return toDto(
-          familyGroupRepository
-              .findById(activeMembership.get().getFamilyGroupId())
-              .orElseThrow(() ->
-                  new ResourceNotFoundException(
-                      "FamilyGroup", activeMembership.get().getFamilyGroupId())));
+      if (activeMembership.isPresent()) {
+        String activeFamilyId = activeMembership.get().getFamilyGroupId();
+        return toDto(
+            familyGroupRepository
+                .findById(activeFamilyId)
+                .orElseThrow(() -> new ResourceNotFoundException("FamilyGroup", activeFamilyId)));
+      }
+
+      // No family yet — auto-create a personal family for this user
+      UserDocument user =
+          userRepository
+              .findById(userId)
+              .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+      String familyName = user.getDisplayName() + "'s Family";
+
+      CreateFamilyRequest req = new CreateFamilyRequest();
+      req.setName(familyName);
+      req.setDefaultCurrency("INR");
+      return createFamily(userId, req);
     }
-
-    // No family yet — auto-create a personal family for this user
-    UserDocument user =
-        userRepository
-            .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
-    String familyName = user.getDisplayName() + "'s Family";
-
-    CreateFamilyRequest req = new CreateFamilyRequest();
-    req.setName(familyName);
-    req.setDefaultCurrency("INR");
-    return createFamily(userId, req);
   }
 
   /** Returns a family by id after verifying the caller is an active member. */
@@ -225,70 +255,74 @@ public class FamilyGroupService {
    *
    * <p>Ordering matters: every validation runs BEFORE any destructive write, so a bad/expired code
    * or an "already a member" rejection can never destroy the caller's existing family.
+   *
+   * <p>The whole read-validate-detach-attach sequence holds the user's monitor, so a join can never
+   * interleave with another join or a first-login auto-create for the same user.
    */
   private FamilyMember doJoin(String userId, FamilyGroupDocument group, JoinFamilyRequest request) {
-    String familyId = group.getId();
+    synchronized (lockFor(userId)) {
+      String familyId = group.getId();
 
-    if (group.getInviteCodeExpiresAt() != null
-        && Instant.now().isAfter(group.getInviteCodeExpiresAt())) {
-      throw new IllegalArgumentException("Invite code has expired");
+      if (group.getInviteCodeExpiresAt() != null
+          && Instant.now().isAfter(group.getInviteCodeExpiresAt())) {
+        throw new IllegalArgumentException("Invite code has expired");
+      }
+
+      FamilyMemberDocument existing =
+          familyMemberRepository.findByUserIdAndFamilyGroupId(userId, familyId).orElse(null);
+
+      // Only an ACTIVE membership blocks a join. A REMOVED row means the user
+      // left/was removed before, and must be allowed to re-join.
+      if (existing != null && "ACTIVE".equals(existing.getStatus())) {
+        throw new IllegalStateException("You are already a member of this family");
+      }
+
+      // Validation passed — only now may we leave the user's previous family.
+      leaveCurrentFamily(userId, familyId);
+
+      FamilyMemberDocument member;
+      if (existing != null) {
+        // Re-activate the previous membership in place — the (userId,
+        // familyGroupId) pair is uniquely indexed, so we must never insert a
+        // duplicate row for a user who was previously a member.
+        existing.setStatus("ACTIVE");
+        existing.setRole("MEMBER");
+        existing.setJoinedAt(Instant.now());
+        member = familyMemberRepository.save(existing);
+      } else {
+        member =
+            familyMemberRepository.save(
+                FamilyMemberDocument.builder()
+                    .userId(userId)
+                    .familyGroupId(familyId)
+                    .role("MEMBER")
+                    .status("ACTIVE")
+                    .build());
+      }
+      UserDocument user = userRepository.findById(userId).orElse(null);
+      return toMemberDto(member, user);
     }
-
-    FamilyMemberDocument existing =
-        familyMemberRepository.findByUserIdAndFamilyGroupId(userId, familyId).orElse(null);
-
-    // Only an ACTIVE membership blocks a join. A REMOVED row means the user
-    // left/was removed before, and must be allowed to re-join.
-    if (existing != null && "ACTIVE".equals(existing.getStatus())) {
-      throw new IllegalStateException("You are already a member of this family");
-    }
-
-    // Validation passed — only now may we leave the user's previous family.
-    leaveCurrentFamily(userId, familyId);
-
-    FamilyMemberDocument member;
-    if (existing != null) {
-      // Re-activate the previous membership in place — the (userId,
-      // familyGroupId) pair is uniquely indexed, so we must never insert a
-      // duplicate row for a user who was previously a member.
-      existing.setStatus("ACTIVE");
-      existing.setRole("MEMBER");
-      existing.setJoinedAt(Instant.now());
-      member = familyMemberRepository.save(existing);
-    } else {
-      member =
-          familyMemberRepository.save(
-              FamilyMemberDocument.builder()
-                  .userId(userId)
-                  .familyGroupId(familyId)
-                  .role("MEMBER")
-                  .status("ACTIVE")
-                  .build());
-    }
-    UserDocument user = userRepository.findById(userId).orElse(null);
-    return toMemberDto(member, user);
   }
 
   /**
-   * Detaches the user from their current family (if it is not [targetFamilyId]).
+   * Detaches the user from every family other than [targetFamilyId].
+   *
+   * <p>All stale ACTIVE memberships are detached, not merely the first: legacy data may hold more
+   * than one ACTIVE row per user, and leaving one behind would let it shadow the joined family on
+   * the next {@code getMyFamily} call.
    *
    * <p>A family is only physically deleted once it has no ACTIVE members left. When an admin
    * leaves, the next longest-serving active member is promoted so the family is never left without
    * an administrator.
    */
   private void leaveCurrentFamily(String userId, String targetFamilyId) {
-    List<FamilyMemberDocument> memberships = familyMemberRepository.findByUserId(userId);
-    java.util.Optional<FamilyMemberDocument> active =
-        memberships.stream()
+    List<FamilyMemberDocument> staleMemberships =
+        familyMemberRepository.findByUserId(userId).stream()
             .filter(m -> "ACTIVE".equals(m.getStatus()))
             .filter(m -> !m.getFamilyGroupId().equals(targetFamilyId))
-            .findFirst();
+            .collect(Collectors.toList());
 
-    if (!active.isPresent()) {
-      return;
-    }
-
-    detachMember(active.get());
+    staleMemberships.forEach(this::detachMember);
   }
 
   /**
@@ -367,10 +401,11 @@ public class FamilyGroupService {
         // Only current members are shown; REMOVED rows are kept for the
         // unique (userId, familyGroupId) index but are not "members".
         .filter(m -> "ACTIVE".equals(m.getStatus()))
-        .map(m -> {
-          UserDocument user = userRepository.findById(m.getUserId()).orElse(null);
-          return toMemberDto(m, user);
-        })
+        .map(
+            m -> {
+              UserDocument user = userRepository.findById(m.getUserId()).orElse(null);
+              return toMemberDto(m, user);
+            })
         .collect(Collectors.toList());
   }
 

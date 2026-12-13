@@ -8,6 +8,7 @@ import '../../config/theme.dart';
 import '../../config/routes.dart';
 import '../../providers/auth_error.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/push_providers.dart';
 import '../../providers/service_providers.dart';
 
 /// Login screen — Google OAuth 2.0 sign-in with premium dark branding.
@@ -174,10 +175,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
 
-    // Navigate to dashboard when authenticated
+    // Navigate to dashboard when authenticated — or to a notification-tap
+    // route held back while signed out.
     ref.listen(authProvider, (prev, next) {
       if (next.isAuthenticated) {
-        context.go(AppRoutes.dashboard);
+        final pendingRoute =
+            ref.read(pendingPushRouteProvider.notifier).take();
+        context.go(pendingRoute ?? AppRoutes.dashboard);
       }
     });
 
