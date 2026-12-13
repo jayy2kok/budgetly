@@ -249,9 +249,10 @@ sequenceDiagram
 ```
 
 Client lifecycle:
-- **Sign-in** → `PushController.registerForUser(userId)` fires once per `(userId, token)`; provider token rotation re-registers automatically.
+- **Sign-in** → `PushController.registerForUser(userId)` awaits `PreferencesNotifier.ensureLoaded()` and registers once per `(userId, token)` when `pushNotifications` is enabled; provider token rotation re-registers automatically.
 - **Sign-out** → `unregisterCurrentToken()` calls `DELETE /devices/{token}` first, while the session is still valid, so the backend stops fanning alerts out to this device.
-- The default `PushMessagingService` is a no-op (no Firebase project required); a real adapter (e.g. `firebase_messaging`) plugs into the same interface. `app.dart` subscribes to `onMessageOpened`/`onForegroundMessage` and routes taps via `pushTapLocation`.
+- **Settings toggle** → Toggling **Push Notifications** off unregisters the active token and suppresses foreground snackbars; toggling it back on re-registers for the signed-in user.
+- **Transport & tap routing** → `FcmPushMessagingService` (`firebase_core` / `firebase_messaging`) degrades gracefully to no-op when `google-services.json` is absent (e.g. CI/widget tests; `com.google.gms.google-services` is applied conditionally in `app/android/app/build.gradle.kts`). `app.dart` checks `getInitialMessage()` (deferring via `pendingPushRouteProvider` across `/login` when cold-started) and subscribes to `onMessageOpened`/`onForegroundMessage`; `TransactionDetailScreen` fetches `GET /families/{fid}/transactions/{id}` remotely when not yet in memory.
 
 ## 4. Literal-Anchor Parsing (no regex)
 
@@ -357,7 +358,7 @@ flowchart LR
 - Runtime config: `application.yml`, `application-docker.yml`, `application-test.yml`.
 - Key env: `GOOGLE_CLIENT_ID` (required), `JWT_SECRET`, `LLM_PROVIDER` (`openai` default / `gemini`), `OPENAI_*`, `GEMINI_API_KEY` (for the `gemini` provider), `SPRING_MONGODB_URI`, `BUDGETLY_CHANGE_STREAM_ENABLED`.
 - Flutter API client: the app talks to the backend through the OpenAPI-generated dart-dio client `budgetly_api_client` (committed at `app/api_client/budgetly_api_client/`, regenerated from `budgetly_api/src/main/resources/api/budgetly-openapi.yml`); the `Remote*Service` adapters construct the generated `XxxApi` classes over the shared `ApiClient`/Dio so the JWT interceptor, 401 auto-refresh, and runtime base-URL override apply to every call.
-- Push config: `push.provider` (`log` default / `fcm`), `push.fcm.project-id`, `push.fcm.service-account-file` (or inline credentials), `push.fcm.base-url` (defaults to the FCM HTTP v1 endpoint) — see [ADR-0005](adr/0005-push-notification-provider.md).
+- Push config: `push.provider` (`log` default / `fcm`), `push.fcm.project-id`, `push.fcm.service-account-file`, `push.fcm.base-url` (defaults to the FCM HTTP v1 endpoint) — exposed via `PUSH_PROVIDER`, `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_FILE` (with `./secrets:/run/secrets:ro` in `docker-compose.yml`), see [ADR-0005](adr/0005-push-notification-provider.md).
 - Actuator: `/actuator/health`, `/actuator/prometheus`, `/actuator/metrics`.
 
 ### 6.1 Flutter backend base URL
@@ -381,8 +382,8 @@ flowchart LR
 |---|---|---|
 | Backend E2E | RestAssured `*E2ETest.java` | Full `@SpringBootTest` context against embedded Flapdoodle MongoDB 8.3.2 (no Docker required) |
 | Backend unit | JUnit + Mockito + Awaitility | `AnchorParserTest`, `MessageChangeStreamListenerTest`, `ExpenseAlertNotifierTest`, service tests |
-| Push | `TestPushNotificationService` (`@Primary` in `TestBeanConfig`) | `DeviceE2ETest`, `ExpenseAlertE2ETest` assert registration/cleanup and alert gating with a mocked transport |
-| Flutter | `flutter test` (`app/test/`) | Widget + provider + service + model tests (`mocktail`); `push_messaging_service_test.dart`, `push_controller_test.dart` |
+| Push | `TestPushNotificationService` (`@Primary` in `TestBeanConfig`) + `FcmPushNotificationServiceTest` | `DeviceE2ETest`, `ExpenseAlertE2ETest` assert registration/cleanup and alert gating; `FcmPushNotificationServiceTest` tests RS256 JWT exchange + HTTP v1 payload against a local `HttpServer` |
+| Flutter | `flutter test` (`app/test/`) | Widget + provider + service + model tests (`mocktail`); `push_messaging_service_test.dart`, `fcm_push_messaging_service_test.dart`, `push_controller_test.dart`, `app_push_test.dart` |
 | Flutter E2E | `flutter test integration_test -d <emulator>` (`app/integration_test/`) | Boot, auth, add-expense and SMS ingestion flows on the real widget tree with mocked services — see `app/integration_test/README.md` |
 | Release gate | E2E smoke tests | Per [`AGENTS.md`](../AGENTS.md) — run on the Android emulator before completion |
 
