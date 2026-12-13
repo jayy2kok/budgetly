@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:budgetly/config/budgetly_colors.dart';
@@ -45,6 +46,26 @@ class _FakeFamilyNotifier extends FamilyNotifier {
 
   @override
   FamilyState build() => _state;
+}
+
+/// A family notifier whose state the test can advance, to model a cold start
+/// where the family (or its failure) arrives after the screen is built.
+class _MutableFamilyNotifier extends FamilyNotifier {
+  _MutableFamilyNotifier(this._initial);
+
+  final FamilyState _initial;
+  int loadMyFamilyCalls = 0;
+
+  @override
+  FamilyState build() => _initial;
+
+  void emit(FamilyState next) => state = next;
+
+  @override
+  Future<void> loadMyFamily() async {
+    loadMyFamilyCalls++;
+    state = _initial;
+  }
 }
 
 class FakeCategoryService implements CategoryService {
@@ -234,6 +255,8 @@ Future<ProviderContainer> pumpTransactionDetail(
   RecordingTransactionService transactionService, {
   Transaction? transaction,
   bool seedProvider = true,
+  bool settle = true,
+  FamilyNotifier Function()? family,
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
 
@@ -247,9 +270,10 @@ Future<ProviderContainer> pumpTransactionDetail(
     overrides: [
       authProvider.overrideWith(_FakeAuthNotifier.new),
       familyProvider.overrideWith(
-        () => _FakeFamilyNotifier(
-          FamilyState(currentFamily: _family, members: const []),
-        ),
+        family ??
+            () => _FakeFamilyNotifier(
+              FamilyState(currentFamily: _family, members: const []),
+            ),
       ),
       categoryServiceProvider.overrideWithValue(
         FakeCategoryService(_seededCategories),
@@ -271,7 +295,13 @@ Future<ProviderContainer> pumpTransactionDetail(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  // A lingering pending spinner animates forever, so only settle when the
+  // screen is expected to reach a resting state.
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 
   // Seed the state both screens read: the transaction list and the category
   // list loaded from the (now-seeded) family.
@@ -283,7 +313,11 @@ Future<ProviderContainer> pumpTransactionDetail(
   container.read(categoryProvider.notifier).state = CategoryState(
     categories: _seededCategories,
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return container;
 }
 
@@ -386,6 +420,32 @@ void main() {
     );
   });
 
+  testWidgets(
+    'picking a category refreshes a transaction fetched by id alone',
+    (tester) async {
+      // The provider list is empty, so the screen renders the fetched copy.
+      // Editing must update that copy too, not just the provider list.
+      await pumpTransactionDetail(
+        tester,
+        RecordingTransactionService([_uncategorizedTransaction()]),
+        seedProvider: false,
+      );
+
+      await tester.tap(find.text('Uncategorized'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Groceries'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Uncategorized'), findsNothing);
+    },
+  );
+
   testWidgets('fetches the transaction when only its id is known', (
     tester,
   ) async {
@@ -411,5 +471,115 @@ void main() {
     );
 
     expect(find.text('Transaction not found'), findsOneWidget);
+  });
+
+  testWidgets('waits for the family, then fetches the transaction', (
+    tester,
+  ) async {
+    final family = _MutableFamilyNotifier(const FamilyState(isLoading: true));
+
+    await pumpTransactionDetail(
+      tester,
+      RecordingTransactionService([_uncategorizedTransaction()]),
+      seedProvider: false,
+      settle: false,
+      family: () => family,
+    );
+
+    // Family still loading: pending spinner, no fetch attempted yet.
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('AMAZON PAY IN U'), findsNothing);
+
+    family.emit(FamilyState(currentFamily: _family));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AMAZON PAY IN U'), findsOneWidget);
+  });
+
+  testWidgets('shows a retry state when loading the family fails', (
+    tester,
+  ) async {
+    final family = _MutableFamilyNotifier(
+      const FamilyState(isLoading: false, error: 'Network down'),
+    );
+
+    await pumpTransactionDetail(
+      tester,
+      RecordingTransactionService(const []),
+      seedProvider: false,
+      family: () => family,
+    );
+
+    expect(find.text('Could not load your family.'), findsOneWidget);
+    expect(find.text('Network down'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+
+    expect(family.loadMyFamilyCalls, 1);
+  });
+
+  testWidgets('back navigates home when the deep link left nothing to pop', (
+    tester,
+  ) async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(_FakeAuthNotifier.new),
+        familyProvider.overrideWith(
+          () => _FakeFamilyNotifier(
+            FamilyState(currentFamily: _family, members: const []),
+          ),
+        ),
+        categoryServiceProvider.overrideWithValue(
+          FakeCategoryService(_seededCategories),
+        ),
+        transactionServiceProvider.overrideWithValue(
+          RecordingTransactionService([_uncategorizedTransaction()]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final router = GoRouter(
+      initialLocation: '/transaction/txn_1',
+      routes: [
+        GoRoute(
+          path: '/transaction/:id',
+          builder: (context, state) => TransactionDetailScreen(
+            transactionId: state.pathParameters['id']!,
+          ),
+        ),
+        GoRoute(
+          path: '/dashboard',
+          builder: (context, state) =>
+              const Scaffold(body: Text('Dashboard home')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          theme: ThemeData(extensions: [BudgetlyColors.dark]),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('AMAZON PAY IN U'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard home'), findsOneWidget);
   });
 }

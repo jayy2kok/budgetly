@@ -45,6 +45,30 @@ class _TransactionDetailScreenState
   bool _loading = false;
   bool _notFound = false;
   Transaction? _fetched;
+  ProviderSubscription<FamilyState>? _familySubscription;
+  ProviderSubscription<TransactionState>? _transactionSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // A cold-start deep link can arrive before the family (or the feed) loads.
+    // Kick the fetch from listeners/post-frame instead of mutating state from
+    // build().
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartFetch());
+    _familySubscription = ref.listenManual(familyProvider, (_, _) {
+      _maybeStartFetch();
+    });
+    _transactionSubscription = ref.listenManual(transactionProvider, (_, _) {
+      _maybeStartFetch();
+    });
+  }
+
+  @override
+  void dispose() {
+    _familySubscription?.close();
+    _transactionSubscription?.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -296,12 +320,10 @@ class _TransactionDetailScreenState
 
   /// Loading / not-found shell shown until the transaction resolves.
   Widget _buildPending(FamilyState familyState) {
-    final familyId = familyState.currentFamily?.id;
-    // A cold-start deep link can arrive before the family loads; the
-    // familyProvider watch above rebuilds this screen once it does.
-    if (familyId != null && !_loading && !_notFound) {
-      _scheduleFetch(familyId);
-    }
+    final familyFailed =
+        familyState.currentFamily == null &&
+        !familyState.isLoading &&
+        familyState.error != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -312,8 +334,63 @@ class _TransactionDetailScreenState
       ),
       body: _notFound
           ? const Center(child: Text('Transaction not found'))
+          : familyFailed
+          ? _buildFamilyError(familyState.error!)
           : const Center(child: CircularProgressIndicator()),
     );
+  }
+
+  /// Explicit failure state for a cold-start tap that cannot resolve the
+  /// family, so the screen does not spin forever with no escape.
+  Widget _buildFamilyError(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Could not load your family.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () =>
+                  ref.read(familyProvider.notifier).loadMyFamily(),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Starts the by-id fetch and category load once their inputs are available.
+  ///
+  /// Called from the post-frame callback and provider listeners, never from
+  /// [build].
+  void _maybeStartFetch() {
+    if (!mounted) return;
+    final familyId = ref.read(familyProvider).currentFamily?.id;
+    if (familyId == null) return;
+
+    _loadCategoriesIfNeeded(familyId);
+
+    if (_loading || _notFound) return;
+    if (widget.transaction != null || _fetched != null) return;
+    if (_fromProvider(ref.read(transactionProvider)) != null) return;
+    _scheduleFetch(familyId);
+  }
+
+  /// Loads the family's categories when a deep link lands before the dashboard
+  /// (which normally triggers this) has run.
+  void _loadCategoriesIfNeeded(String familyId) {
+    final categoryState = ref.read(categoryProvider);
+    if (categoryState.categories.isEmpty && !categoryState.isLoading) {
+      ref.read(categoryProvider.notifier).loadCategories(familyId);
+    }
   }
 
   void _scheduleFetch(String familyId) {
@@ -387,9 +464,14 @@ class _TransactionDetailScreenState
     Transaction txn,
     Category? category,
   ) async {
-    await ref.read(transactionProvider.notifier).updateTransaction(txn.id, {
-      'categoryId': category?.id ?? '',
-    });
+    final updated = await ref
+        .read(transactionProvider.notifier)
+        .updateTransaction(txn.id, {'categoryId': category?.id ?? ''});
+    // A transaction opened by id alone lives in [_fetched]; the provider update
+    // only touches its own list, so keep the fetched copy in sync too.
+    if (updated != null && widget.transaction == null && mounted) {
+      setState(() => _fetched = updated);
+    }
     if (txn.matchedPatternId != null) {
       try {
         await ref
