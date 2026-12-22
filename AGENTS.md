@@ -3,7 +3,8 @@
 ## Tech Stack & Dependencies
 - **Target Stack**: Java 25, Spring Boot 4.x, Maven, React, and Flutter.
 - **Version Policy**: Always initialize new projects and dependencies on the latest LTS or stable release. Never introduce deprecated libraries, APIs, or frameworks.
-- **Skill Routing**: Invoke the matching skill before planning or writing stack-specific code:
+- **Skill Routing**: Invoke the matching skill before planning, writing stack-specific code, or reviewing code:
+  - Code Review (always use when reviewing code, diffs, or pull requests): `code-review`
   - Backend (Java / Spring Boot): `java-springboot`
   - UI/UX & Component Architecture: `frontend-design`
   - React Frontend: `react-best-practices`
